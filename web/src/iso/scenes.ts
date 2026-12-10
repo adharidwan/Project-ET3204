@@ -283,59 +283,6 @@ export function packetNodes(): { audio: IsoNode[]; paper: IsoNode[] } {
   return { audio: a.nodes, paper: p.nodes };
 }
 
-/* ---------- simulasi skala: rekaman banyak, mesin menyala sendiri ---------- */
-
-export const MAX_WORKERS = 5;
-
-export function scaleScene(active: number, waiting: number): IsoScene {
-  const iso = new Iso({ u: 22, pad: 10 });
-  const step = 3.2;
-  const padW = 4.6;
-  const floorLen = padW + 0.6 + MAX_WORKERS * step + 0.4;
-  const FLOOR = 0.6;
-
-  iso.tile(-0.7, -2.6, floorLen + 1.4, 7.2);
-  iso.box(0, -2, 0, floorLen, 6, FLOOR);
-
-  /* landasan antrean; kubus depan yang pertama hilang */
-  iso.group("pad", () => {
-    iso.box(0.4, -1.6, FLOOR, padW - 0.4, padW - 0.4, 0.2);
-    const cubes = Array.from({ length: 16 }, (_, k) => ({
-      gx: 0.7 + (k % 4) * 0.98,
-      gy: -1.3 + Math.floor(k / 4) * 0.98,
-    }));
-    const frontFirst = [...cubes].sort((a, b) => b.gx + b.gy - (a.gx + a.gy));
-    const shown = new Set(frontFirst.slice(0, waiting));
-    [...frontFirst].reverse().forEach((c) =>
-      iso.box(c.gx, c.gy, FLOOR + 0.2, 0.74, 0.74, 0.66, {
-        top: "iso-fill-stabilo",
-        className: shown.has(c) ? undefined : "is-gone",
-      }),
-    );
-  });
-
-  for (let k = 0; k < MAX_WORKERS; k++) {
-    const x = padW + 0.6 + k * step;
-    iso.box(x, -1.5, FLOOR, 2.6, 2.4, 0.18);
-    machine(iso, x + 0.3, -1.25, FLOOR + 0.18, { w: 2, d: 1.8, h: 1.9, className: k < active ? "" : "is-off" });
-  }
-
-  /* ban berjalan di depan mesin */
-  iso.box(padW - 0.2, 1.4, FLOOR, floorLen - padW, 1, 0.22);
-  for (let s = 0.5; s < floorLen - padW; s += 0.5) {
-    iso.line(
-      [
-        [padW - 0.2 + s, 1.4, FLOOR + 0.22],
-        [padW - 0.2 + s, 2.4, FLOOR + 0.22],
-      ],
-      "iso-detail",
-      { strokeWidth: 0.8, opacity: 0.5 },
-    );
-  }
-  iso.p(padW, -1.5, FLOOR + 4.2);
-  return iso.scene({ top: 6 });
-}
-
 /* ---------- ilustrasi kecil ---------- */
 
 /** beberapa tumpukan kredit dengan viewBox bersama, supaya tingginya bisa dibandingkan */

@@ -4,9 +4,15 @@ import { Brand } from "../../components/common";
 import { HeroScene } from "../../iso/HeroScene";
 import type { StationKey } from "../../iso/scenes";
 import { useScrolled } from "../../lib/hooks";
-import { TranscriptDemo } from "./TranscriptDemo";
-import { ScaleSim } from "./ScaleSim";
+import { AppMock } from "./AppMock";
+import { Features } from "./Features";
+import { HeroOrb } from "./HeroOrb";
+import { Bars, MicIcon, TagIcon } from "./icons";
 import { Pricing } from "./Pricing";
+import { ReadAlong } from "./ReadAlong";
+import { ScaleSim } from "./ScaleSim";
+
+const USES = ["Kuliah", "Rapat tim", "Webinar", "Podcast", "Wawancara", "Video YouTube"];
 
 const STEPS: { key: StationKey; title: string; text: string }[] = [
   { key: "unggah", title: "Unggah", text: "Seret berkas audio atau video, sampai 500 MB dan 60 menit." },
@@ -40,21 +46,21 @@ export function Landing() {
   const [lit, setLit] = useState<StationKey | null>(null);
 
   return (
-    <>
+    <div className="lp">
       <a className="skip" href="#isi">
         Langsung ke isi
       </a>
-      <header className={`site-head${scrolled ? " is-scrolled" : ""}`}>
-        <div className="wrap">
+      <header className={`lp-head${scrolled ? " is-scrolled" : ""}`}>
+        <div className="lp-head-bar">
           <Brand compact />
-          <nav className="site-nav is-landing" aria-label="Utama">
-            <a href="#cara-kerja">Cara kerja</a>
+          <nav className="lp-nav" aria-label="Utama">
             <a href="#contoh">Contoh hasil</a>
+            <a href="#cara-kerja">Cara kerja</a>
             <a href="#harga">Harga</a>
             <a href="#faq">Tanya jawab</a>
           </nav>
-          <div className="head-actions">
-            <Link className="btn btn-quiet" to="/masuk">
+          <div className="lp-head-actions">
+            <Link className="lp-signin" to="/masuk">
               Masuk
             </Link>
             <Link className="btn btn-primary" to="/daftar">
@@ -65,78 +71,103 @@ export function Landing() {
       </header>
 
       <main id="isi">
-        <section className="hero wrap" aria-labelledby="judul">
-          <div className="hero-copy">
+        <section className="lp-hero wrap" aria-labelledby="judul">
+          <div className="lp-hero-copy">
+            <p className="chip">
+              <MicIcon /> Transkrip dan subtitle otomatis
+            </p>
             <h1 id="judul">Rekaman masuk, teks keluar.</h1>
-            <div className="hero-side">
+            <p className="lede">
+              Unggah rekaman kuliah, rapat, atau webinar. Beberapa menit kemudian, transkrip dan subtitle-nya siap
+              diunduh.
+            </p>
+            <div className="lp-cta">
+              <Link className="btn btn-primary btn-lg" to="/daftar">
+                Coba gratis
+              </Link>
+              <a className="btn btn-soft btn-lg" href="#contoh">
+                Lihat contoh hasil
+              </a>
+            </div>
+            <p className="lp-note">Daftar dapat 15 kredit, cukup untuk rekaman 15 menit.</p>
+          </div>
+          <HeroOrb />
+        </section>
+
+        <section className="wrap lp-demo" id="contoh" aria-label="Contoh hasil">
+          <AppMock />
+          <ul className="uses" aria-label="Biasa dipakai untuk">
+            {USES.map((u) => (
+              <li key={u}>{u}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="lp-section wrap" id="cara-kerja" aria-labelledby="judul-cara">
+          <div className="split-head">
+            <h2 id="judul-cara">Unggah sekali, sisanya jalan sendiri.</h2>
+            <div>
               <p>
-                Unggah rekaman kuliah, rapat, atau webinar. Beberapa menit kemudian, transkrip dan subtitle-nya siap
-                diunduh.
+                Rekaman disimpan, menunggu di antrean, lalu dikerjakan mesin yang menyala hanya saat ada pekerjaan.
+                Arahkan kursor ke tiap langkah untuk melihat bagiannya.
               </p>
-              <div className="hero-cta">
-                <Link className="btn btn-primary btn-lg" to="/daftar">
-                  Coba gratis
-                </Link>
-                <a className="btn btn-quiet btn-lg" href="#contoh">
-                  Lihat contoh hasil
-                </a>
-              </div>
-              <p className="hero-note">Daftar dapat 15 kredit, cukup untuk rekaman 15 menit.</p>
             </div>
           </div>
-
-          <div id="cara-kerja">
+          <div className="stage">
             <HeroScene lit={lit} />
+            <ol className="steps" aria-label="Cara kerja">
+              {STEPS.map((s, i) => (
+                <li key={s.key}>
+                  <button
+                    type="button"
+                    onPointerEnter={() => setLit(s.key)}
+                    onPointerLeave={() => setLit(null)}
+                    onFocus={() => setLit(s.key)}
+                    onBlur={() => setLit(null)}
+                  >
+                    <span className="step-n">{i + 1}</span>
+                    <span className="step-title">{s.title}</span>
+                    <span className="step-text">{s.text}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
           </div>
-
-          <ol className="steps" aria-label="Cara kerja">
-            {STEPS.map((s, i) => (
-              <li key={s.key}>
-                <button
-                  type="button"
-                  onPointerEnter={() => setLit(s.key)}
-                  onPointerLeave={() => setLit(null)}
-                  onFocus={() => setLit(s.key)}
-                  onBlur={() => setLit(null)}
-                >
-                  <span className="step-n">{i + 1}</span>
-                  <span className="step-title">{s.title}</span>
-                  <span className="step-text">{s.text}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
         </section>
 
-        <section className="section wrap" id="contoh" aria-labelledby="judul-contoh">
-          <div className="section-head">
-            <h2 id="judul-contoh">Hasilnya rapi, lengkap dengan waktu.</h2>
-            <p>
-              Tekan putar untuk melihat tiap kata tercatat. Berkas .srt yang sama bisa langsung dipasang di YouTube atau
-              VLC.
-            </p>
+        <section className="lp-section wrap" aria-labelledby="judul-fitur">
+          <div className="split-head">
+            <h2 id="judul-fitur">Dibuat untuk rekaman yang panjang.</h2>
+            <p>Bukan sekadar teks: ada waktu di setiap kalimat, subtitle siap pakai, dan biaya yang jelas sebelum mulai.</p>
           </div>
-          <TranscriptDemo />
+          <Features />
         </section>
 
-        <section className="section wrap" aria-labelledby="judul-skala">
+        <section className="lp-section wrap" aria-label="Contoh pemakaian">
+          <ReadAlong />
+        </section>
+
+        <section className="lp-section wrap" aria-labelledby="judul-skala">
           <ScaleSim />
         </section>
 
-        <section className="section wrap" id="harga" aria-labelledby="judul-harga">
-          <div className="section-head">
-            <h2 id="judul-harga">Bayar sesuai menit yang dipakai.</h2>
+        <section className="lp-section wrap" id="harga" aria-labelledby="judul-harga">
+          <div className="center-head">
+            <p className="chip">
+              <TagIcon /> Harga
+            </p>
+            <h2 id="judul-harga">Mulai gratis, bayar per menit.</h2>
             <p>
-              1 kredit untuk 1 menit rekaman, dibulatkan ke atas. Berkas yang tidak bisa dibaca tidak memotong kredit,
-              dan kalau gagal karena sistem, kredit dikembalikan.
+              1 kredit untuk 1 menit rekaman, dibulatkan ke atas. Kredit tidak hangus dan bisa dipakai kapan saja.
             </p>
           </div>
           <Pricing />
         </section>
 
-        <section className="section wrap" id="faq" aria-labelledby="judul-faq">
-          <div className="section-head">
+        <section className="lp-section wrap faq-wrap" id="faq" aria-labelledby="judul-faq">
+          <div>
             <h2 id="judul-faq">Yang sering ditanyakan</h2>
+            <p>Masih ada yang belum jelas? Coba saja dengan 15 kredit gratis.</p>
           </div>
           <div className="faq">
             {FAQ.map(([q, a]) => (
@@ -148,29 +179,60 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="wrap" aria-labelledby="judul-tutup">
-          <div className="closing">
+        <section className="lp-section wrap" aria-labelledby="judul-tutup">
+          <div className="closer">
             <div>
-              <h2 id="judul-tutup">Rekaman pertamamu gratis, sampai 15 menit.</h2>
-              <p>Daftar pakai email, lalu langsung unggah.</p>
+              <h2 id="judul-tutup">Biar mesin yang mencatat.</h2>
+              <p>Rekaman pertamamu gratis, sampai 15 menit. Daftar pakai email, lalu langsung unggah.</p>
+              <Link className="btn btn-primary btn-lg" to="/daftar">
+                Coba gratis
+              </Link>
             </div>
-            <Link className="btn btn-primary btn-lg" to="/daftar">
-              Coba gratis
-            </Link>
+            <div className="closer-art" aria-hidden="true">
+              <div className="paper">
+                <b>rapat-mingguan.txt</b>
+                <p>
+                  [00:02:14] Untuk minggu depan, <mark>laporan biaya</mark> dikirim paling lambat hari Kamis. Tim infra
+                  menyiapkan <u>uji beban</u> dengan seratus rekaman sekaligus.
+                </p>
+              </div>
+              <span className="wave-pill">
+                <span className="dot" />
+                <Bars n={16} className="bars is-live" />
+              </span>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="site-foot">
-        <div className="wrap">
-          <span>TranscribeFlow, tugas besar ET3204 Layanan Tersambung dan Komputasi Awan, ITB.</span>
-          <nav aria-label="Kaki halaman">
-            <a href="#harga">Harga</a>
-            <a href="#faq">Tanya jawab</a>
-            <Link to="/masuk">Masuk</Link>
+      <footer className="lp-foot wrap">
+        <div className="foot-card">
+          <div className="foot-brand">
+            <Brand />
+            <p>Unggah rekaman, tutup tab, kembali saat teksnya sudah jadi. Transkrip dan subtitle dalam bahasa Indonesia dan Inggris.</p>
+          </div>
+          <nav className="foot-cols" aria-label="Kaki halaman">
+            <div>
+              <h3>Produk</h3>
+              <a href="#contoh">Contoh hasil</a>
+              <a href="#cara-kerja">Cara kerja</a>
+              <a href="#harga">Harga</a>
+              <a href="#faq">Tanya jawab</a>
+            </div>
+            <div>
+              <h3>Akun</h3>
+              <Link to="/daftar">Daftar</Link>
+              <Link to="/masuk">Masuk</Link>
+              <Link to="/dasbor">Dasbor</Link>
+              <Link to="/kredit">Beli kredit</Link>
+            </div>
           </nav>
         </div>
+        <div className="foot-line">
+          <span>Tugas besar ET3204 Layanan Tersambung dan Komputasi Awan, ITB.</span>
+          <span>Dirancang untuk Azure Container Apps</span>
+        </div>
       </footer>
-    </>
+    </div>
   );
 }

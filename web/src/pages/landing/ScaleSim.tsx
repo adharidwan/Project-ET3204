@@ -1,15 +1,15 @@
-import { useMemo, useState } from "react";
-import { IsoSvg } from "../../iso/IsoSvg";
-import { MAX_WORKERS, scaleScene } from "../../iso/scenes";
+import { useState, type CSSProperties } from "react";
 
+/** batas worker di Azure Container Apps (ARCHITECTURE §6) */
+const MAX_WORKERS = 5;
 /** perkiraan satu mesin untuk rekaman 15 menit (RTF ±0,6 + jeda awal); lihat BUSINESS.md */
 const MINUTES_PER_JOB = 10;
+const SHOW_WAITING = 12;
 
 export function ScaleSim() {
   const [n, setN] = useState(8);
   const active = Math.min(n, MAX_WORKERS);
   const waiting = Math.max(0, n - MAX_WORKERS);
-  const scene = useMemo(() => scaleScene(active, waiting), [active, waiting]);
 
   return (
     <div className="scale">
@@ -53,10 +53,38 @@ export function ScaleSim() {
         </p>
       </div>
 
-      <IsoSvg
-        scene={scene}
-        label="Lima mesin transkripsi berderet. Mesin menyala sesuai jumlah rekaman, sisanya menunggu di landasan antrean."
-      />
+      <div className="pool" aria-hidden="true">
+        <div className="pool-queue">
+          <span className="pool-h">Antrean</span>
+          <div className="pool-dots">
+            {waiting === 0 ? (
+              <em>kosong</em>
+            ) : (
+              <>
+                {Array.from({ length: Math.min(waiting, SHOW_WAITING) }, (_, k) => (
+                  <i key={k} />
+                ))}
+                {waiting > SHOW_WAITING && <b className="num">+{waiting - SHOW_WAITING}</b>}
+              </>
+            )}
+          </div>
+        </div>
+        <ul className="pool-workers">
+          {Array.from({ length: MAX_WORKERS }, (_, k) => {
+            const on = k < active;
+            return (
+              <li key={k} className={on ? "is-on" : undefined} style={{ "--d": `${k * -0.7}s` } as CSSProperties}>
+                <span className="lamp" />
+                <span className="name">Mesin {k + 1}</span>
+                <span className="meter">
+                  <i />
+                </span>
+                <span className="state">{on ? "menulis" : "mati"}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }

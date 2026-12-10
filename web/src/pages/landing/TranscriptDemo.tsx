@@ -142,29 +142,8 @@ export function TranscriptDemo() {
         <div role="tabpanel" id="tab-txt" aria-labelledby="t-txt" hidden={tab !== "txt"}>
           <pre className="code-out">{toTxt(SEGMENTS)}</pre>
         </div>
+        <p className="hint after">Cuplikan 28 detik pertama dari rekaman contoh. Tekan putar.</p>
       </div>
-
-      <aside className="demo-side" aria-label="Detail contoh">
-        <dl>
-          <div>
-            <dt>Durasi rekaman</dt>
-            <dd className="num">12:30</dd>
-          </div>
-          <div>
-            <dt>Bahasa</dt>
-            <dd>Indonesia</dd>
-          </div>
-          <div>
-            <dt>Kredit terpakai</dt>
-            <dd className="num">13 kredit</dd>
-          </div>
-          <div>
-            <dt>Lama proses</dt>
-            <dd>sekitar 8 menit</dd>
-          </div>
-        </dl>
-        <p className="hint">Cuplikan 28 detik pertama dari rekaman contoh.</p>
-      </aside>
     </div>
   );
 }
