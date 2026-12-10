@@ -3,8 +3,8 @@ import { Link, useNavigate } from "react-router";
 import { BackLink, CloseIcon } from "../components/common";
 import { IsoSvg } from "../iso/IsoSvg";
 import { dropScene } from "../iso/scenes";
-import { EXTENSIONS, MAX_MB, MAX_SECONDS, createJob, useAccount } from "../lib/api";
-import { creditsFor, duration, num } from "../lib/format";
+import { ApiError, EXTENSIONS, MAX_MB, MAX_SECONDS, createJob, useAccount, useConfig } from "../lib/api";
+import { creditsFor, duration, num, rate } from "../lib/format";
 import type { Lang } from "../lib/types";
 
 const DROP = dropScene();
@@ -39,9 +39,14 @@ function readDuration(file: File): Promise<number | null> {
 export function Unggah() {
   const navigate = useNavigate();
   const { balance } = useAccount();
+  const config = useConfig();
   const [picked, setPicked] = useState<Picked | null>(null);
   const [fileError, setFileError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [lang, setLang] = useState<Lang>("id");
+  const [modelId, setModelId] = useState(config.defaultModel);
+  const [diarize, setDiarize] = useState(false);
+  const [speakers, setSpeakers] = useState<number | null>(null);
   const [over, setOver] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
 
@@ -66,19 +71,27 @@ export function Unggah() {
     setPicked({ file, ext, sizeMb, seconds });
   }
 
-  const cost = picked?.seconds ? creditsFor(picked.seconds) : null;
+  const model = config.models.find((m) => m.id === modelId) ?? config.models[0]!;
+  const tenths = model.tenths + (diarize ? config.diarizeTenths : 0);
+  const cost = picked?.seconds ? creditsFor(picked.seconds, tenths) : null;
   const short = cost !== null && balance < cost;
   const canStart = !!picked && !short && balance >= 1 && progress === null;
 
   async function start(e: FormEvent) {
     e.preventDefault();
     if (!picked || !canStart) return;
+    setSubmitError("");
     setProgress(0);
-    const job = await createJob(
-      { file: picked.file, sizeMb: picked.sizeMb, duration: picked.seconds, lang },
-      setProgress,
-    );
-    navigate(`/job/${job.id}`);
+    try {
+      const job = await createJob(
+        { file: picked.file, duration: picked.seconds, lang, model: model.id, diarize, speakers },
+        setProgress,
+      );
+      navigate(`/job/${job.id}`);
+    } catch (err) {
+      setProgress(null);
+      setSubmitError(err instanceof ApiError ? err.message : "Gagal memulai transkripsi. Coba lagi.");
+    }
   }
 
   const onDrag = (e: DragEvent, on: boolean) => {
@@ -92,7 +105,7 @@ export function Unggah() {
       <div className="page-title">
         <div>
           <h1>Transkripsi baru</h1>
-          <p>Biaya dihitung dari durasi: 1 kredit per menit, dibulatkan ke atas.</p>
+          <p>Biaya dihitung dari durasi dan pilihan model, dibulatkan ke atas per rekaman.</p>
         </div>
       </div>
 
@@ -165,7 +178,60 @@ export function Unggah() {
             ))}
           </fieldset>
 
+          <fieldset className="model-choice">
+            <legend>Model</legend>
+            {config.models.map((m) => (
+              <label key={m.id}>
+                <input
+                  type="radio"
+                  name="model"
+                  value={m.id}
+                  checked={modelId === m.id}
+                  onChange={() => setModelId(m.id)}
+                />
+                <span className="mc-name">{m.name}</span>
+                <span className="mc-rate num">{rate(m.tenths)} kredit/menit</span>
+                <span className="mc-blurb">{m.blurb}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          <div className="diarize">
+            <label className="switch">
+              <input type="checkbox" checked={diarize} onChange={(e) => setDiarize(e.target.checked)} />
+              <span>
+                <b>Pisahkan pembicara</b>
+                <small>
+                  Untuk rapat, wawancara, atau obrolan. Tiap kalimat diberi label Pembicara 1, 2, dan seterusnya.
+                  Tambah {rate(config.diarizeTenths)} kredit/menit.
+                </small>
+              </span>
+            </label>
+            {diarize && (
+              <label className="speakers">
+                Jumlah pembicara
+                <select
+                  value={speakers ?? ""}
+                  onChange={(e) => setSpeakers(e.target.value ? Number(e.target.value) : null)}
+                >
+                  <option value="">Deteksi otomatis</option>
+                  {Array.from({ length: config.speakers.max - config.speakers.min + 1 }, (_, k) => k + config.speakers.min).map(
+                    (n) => (
+                      <option key={n} value={n}>
+                        {n} orang
+                      </option>
+                    ),
+                  )}
+                </select>
+              </label>
+            )}
+          </div>
+
           <dl className="cost">
+            <div>
+              <dt>Tarif</dt>
+              <dd>{rate(tenths)} kredit/menit</dd>
+            </div>
             <div>
               <dt>Durasi</dt>
               <dd>{!picked ? "—" : picked.seconds ? duration(picked.seconds) : "belum terbaca"}</dd>
@@ -184,6 +250,12 @@ export function Unggah() {
             </div>
           </dl>
 
+          {submitError && (
+            <div className="alert alert-err" role="alert">
+              {submitError}
+            </div>
+          )}
+
           {short && cost !== null && (
             <div className="alert alert-wait" role="status">
               <span>
@@ -198,7 +270,9 @@ export function Unggah() {
           <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={!canStart}>
             {progress === null ? "Mulai transkripsi" : "Mengunggah…"}
           </button>
-          <p className="hint after">Kredit dipotong saat rekaman mulai diproses, sesuai durasi aslinya.</p>
+          <p className="hint after">
+            Kredit dipotong saat rekaman mulai diproses, sesuai durasi asli yang diukur server.
+          </p>
 
           {progress !== null && (
             <div>

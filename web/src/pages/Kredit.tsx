@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CloseIcon } from "../components/common";
 import { IsoSvg } from "../iso/IsoSvg";
 import { creditStacks } from "../iso/scenes";
-import { PACKS, buyPack, useAccount } from "../lib/api";
+import { ApiError, PACKS, buyPack, useAccount, useConfig } from "../lib/api";
 import { date, num, rupiah, time } from "../lib/format";
 import type { Pack, PackId, PayMethod } from "../lib/types";
 
@@ -129,12 +129,15 @@ function PayDialog({ pack, onClose, onPaid }: { pack: Pack | null; onClose: () =
   const ref = useRef<HTMLDialogElement>(null);
   const [method, setMethod] = useState<PayMethod>("qris");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { payment } = useConfig();
 
   useEffect(() => {
     const dlg = ref.current;
     if (!dlg) return;
     if (pack && !dlg.open) {
       setMethod("qris");
+      setError("");
       dlg.showModal();
     }
     if (!pack && dlg.open) dlg.close();
@@ -147,6 +150,8 @@ function PayDialog({ pack, onClose, onPaid }: { pack: Pack | null; onClose: () =
     try {
       await buyPack(pack.id, method);
       onPaid(pack);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Pembayaran gagal. Coba lagi.");
     } finally {
       setBusy(false);
     }
@@ -186,8 +191,15 @@ function PayDialog({ pack, onClose, onPaid }: { pack: Pack | null; onClose: () =
             <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy}>
               {busy ? "Menunggu konfirmasi pembayaran…" : `Bayar ${rupiah(pack.price)}`}
             </button>
+            {error && (
+              <div className="alert alert-err after" role="alert">
+                {error}
+              </div>
+            )}
             <p className="sandbox-note">
-              Mode uji coba Midtrans: pembayaran memakai simulator, tidak ada uang sungguhan yang berpindah.
+              {payment.mode === "midtrans"
+                ? "Mode uji coba Midtrans: pembayaran memakai simulator, tidak ada uang sungguhan yang berpindah."
+                : "Mode simulasi: kredit langsung ditambahkan tanpa pembayaran sungguhan."}
             </p>
           </div>
         </form>
