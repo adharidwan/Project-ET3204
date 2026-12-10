@@ -21,8 +21,9 @@
   --wait: #9a6a12;
   --wait-soft: #fbf0d9;
 
-  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  /* satu keluarga: Plus Jakarta Sans (judul dan isi), dibedakan lewat ketebalan */
+  --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
 
   /* skala tipe klasik: 12 14 16 18 21 24 36 48 60 */
   --t-xs: 0.75rem;
@@ -89,7 +90,6 @@ h4 {
   line-height: 1.1;
   letter-spacing: -0.02em;
   margin: 0;
-  font-variation-settings: "wdth" 92;
 }
 
 p {
