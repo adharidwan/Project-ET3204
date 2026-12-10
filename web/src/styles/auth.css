@@ -1,0 +1,84 @@
+/* ---------- Halaman akun (masuk / daftar) ---------- */
+
+.auth {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem var(--gutter) 2.5rem;
+}
+
+.auth-form .inner {
+  margin: auto 0;
+  width: 100%;
+  max-width: 380px;
+  align-self: center;
+  padding-block: 2rem;
+}
+
+.auth-form h1 {
+  font-size: var(--t-3xl);
+  margin-bottom: 0.5rem;
+}
+
+.auth-form .lede {
+  color: var(--ink-2);
+  margin-bottom: 2rem;
+}
+
+.auth-art {
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3rem;
+  gap: 2rem;
+}
+
+.auth-art svg {
+  width: min(100%, 440px);
+  margin-inline: auto;
+}
+
+.auth-line {
+  margin: 0 auto;
+  max-width: 24ch;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--t-2xl);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.bonus {
+  display: flex;
+  gap: 0.875rem;
+  align-items: center;
+  background: var(--stabilo-soft);
+  border: 1px solid #f2d65a;
+  border-radius: var(--r-control);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+  font-size: var(--t-sm);
+}
+
+.bonus svg {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+@media (max-width: 860px) {
+  .auth {
+    grid-template-columns: 1fr;
+  }
+  .auth-art {
+    display: none;
+  }
+}
+
