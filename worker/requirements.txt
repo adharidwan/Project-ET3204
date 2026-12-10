@@ -1,0 +1,6 @@
+azure-data-tables==12.7.0
+azure-storage-blob==12.31.1
+azure-storage-queue==12.18.2
+faster-whisper==1.2.1
+sherpa-onnx==2.0.4
+numpy==2.5.5
