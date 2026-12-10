@@ -20,6 +20,7 @@
   font-family: var(--font-body);
   font-weight: 500;
   letter-spacing: -0.022em;
+  word-spacing: 0.1em;
 }
 
 .lp .btn {
@@ -1033,6 +1034,7 @@
   line-height: 1.35;
   font-weight: 500;
   letter-spacing: -0.03em;
+  word-spacing: 0.1em;
 }
 
 .rw {

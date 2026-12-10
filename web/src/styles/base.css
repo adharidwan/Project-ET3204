@@ -63,6 +63,8 @@ body {
   font-family: var(--font-body);
   font-size: var(--t-md);
   line-height: 1.55;
+  /* spasi bawaan Plus Jakarta Sans sempit; dilebarkan sedikit supaya kata tidak menempel */
+  word-spacing: 0.06em;
   font-feature-settings: "tnum" 0;
   -webkit-font-smoothing: antialiased;
 }
@@ -89,6 +91,7 @@ h4 {
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.02em;
+  word-spacing: 0.08em;
   margin: 0;
 }
 
