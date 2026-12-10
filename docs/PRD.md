@@ -131,7 +131,7 @@ Dengan harga ini, biaya Azure ±Rp53 per menit audio, margin per paket 54–63%,
 | Konsistensi kredit | Saldo tidak pernah minus, tidak ada potongan ganda, riwayat transaksi selalu cocok dengan saldo |
 | Biaya | Muat di kredit Azure for Students; target ~US$5–10/bulan |
 | Keamanan | HTTPS, kata sandi di-hash, sesi di cookie `HttpOnly`, storage privat, unggah lewat URL SAS sementara, tidak ada kunci di repo |
-| Tampilan | Rapi dan konsisten tanpa desain khusus (Pico.css), nyaman di laptop dan ponsel |
+| Tampilan | Rapi dan konsisten mengikuti [DESIGN.md](DESIGN.md), nyaman di laptop dan ponsel, bisa dipakai dengan keyboard |
 | Reproducibility | Resource Azure dibuat & di-deploy lewat skrip Azure CLI, bukan klik manual |
 
 ## 9. Batasan
@@ -153,7 +153,7 @@ Peran: **A** = infra Azure + worker, **B** = api (auth, kredit, job), **C** = si
 
 | Tanggal | A (infra + worker) | B (api) | C (web + uji) | Target akhir hari |
 |---|---|---|---|---|
-| Rab 10 Des | Cek kuota vCPU; buat resource group, Storage Account, ACR, Container Apps env via `provision.sh` | Scaffold repo, `shared/`, docker-compose + Azurite; daftar/masuk/keluar | Kerangka halaman + Pico.css; landing page; **daftar akun Midtrans sandbox** | Resource Azure ada, bisa daftar & masuk di lokal |
+| Rab 10 Des | Cek kuota vCPU; buat resource group, Storage Account, ACR, Container Apps env via `provision.sh` | Scaffold repo, `shared/`, docker-compose + Azurite; daftar/masuk/keluar | Halaman React di `web/` sudah ada (data contoh); sambungkan daftar/masuk ke api; **daftar akun Midtrans sandbox** | Resource Azure ada, bisa daftar & masuk di lokal |
 | Kam 11 Des | Worker: ffprobe + ffmpeg + faster-whisper, jalan di lokal; **ukur RTF** | Logika kredit (saldo, potong, kembalikan, top-up) + `POST /jobs` (SAS), `submit`, `GET /jobs` | Dasbor + halaman unggah (progres, perkiraan biaya) | Satu berkas diproses end-to-end di lokal, kredit terpotong; **harga paket difinalkan dari RTF** |
 | Jum 12 Des | Worker memotong/mengembalikan kredit; Dockerfile (model di-bake), push ke ACR | `transcript`, `download` (txt/srt/vtt), kode error; **Midtrans: buat order, cek status, notifikasi** | Halaman detail (polling, transkrip, unduh) + halaman kredit dengan popup Snap | Alur penuh (termasuk beli kredit sandbox) lewat UI di lokal |
 | Sab 13 Des | Deploy worker sebagai Container Apps Job + aturan KEDA | Deploy `api` ke Container Apps, secret, lifecycle Blob; **pasang URL notifikasi di dasbor Midtrans** | Uji alur di Azure (termasuk bayar sandbox), siapkan 3 rekaman uji + transkrip manual | Alur penuh jalan di Azure |

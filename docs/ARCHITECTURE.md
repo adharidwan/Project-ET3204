@@ -149,9 +149,11 @@ Data kita hanya 3 tabel yang selalu dicari per pengguna atau per job. Tabel di-*
 - **Kenapa:** standar de facto untuk membaca hampir semua format audio/video. `ffprobe` mengukur durasi asli (dasar perhitungan kredit), `ffmpeg` mengubah ke WAV mono 16 kHz untuk Whisper.
 - Dijalankan **di dalam worker yang sama** dengan ASR, karena prosesnya cepat dan memisahkannya hanya menambah antrean dan komponen.
 
-### 4.11 Frontend: **HTML + JavaScript biasa + Pico.css**, disajikan oleh `api`
-- **Kenapa:** 7 halaman sederhana (PRD §5). Disajikan dari `api` berarti satu domain, tanpa CORS, dan login bisa memakai cookie biasa. **Pico.css** adalah CSS "tanpa kelas": HTML polos langsung tampil rapi (tipografi, form, tombol, tabel, mode gelap) tanpa harus mendesain dari nol.
-- **Alternatif:** React/Vite di Azure Static Web Apps. Lebih rapi untuk UI besar, tapi menambah *build step*, deployment terpisah, CORS, dan penanganan token. Bisa jadi pengembangan lanjutan. Tailwind/Bootstrap juga mungkin, tapi butuh lebih banyak *markup*.
+### 4.11 Frontend: **React + TypeScript (Vite)**, hasil build disajikan oleh `api`
+- **Kenapa:** 7 halaman (PRD §5) dengan bagian yang sama di banyak tempat (kepala aplikasi, saldo, label status, ilustrasi). Komponen React dan tipe TypeScript membuat data job, kredit, dan status konsisten di semua halaman, dan kesalahan ketik tertangkap saat `tsc`. Kode ada di `web/`.
+- **Penyajian:** `npm run build` menghasilkan `web/dist/` (±120 KB gzip). Berkas itu disalin ke image `api` (Dockerfile *multi-stage*: tahap Node untuk build, tahap Python untuk jalan) dan disajikan FastAPI. Jadi tetap satu domain, tanpa CORS, dan login tetap memakai cookie biasa. Saat pengembangan, Vite (`localhost:5173`) meneruskan `/api` ke FastAPI (`localhost:8000`).
+- **Tampilan:** CSS sendiri ([DESIGN.md](DESIGN.md)), bukan Pico.css, supaya halaman bisnis punya identitas visual: ilustrasi isometrik yang menggambarkan alur unggah → antre → diproses → unduh. Ilustrasi digambar sebagai SVG oleh mesin kecil (`web/src/iso/`), tanpa library 3D dan tanpa berkas gambar besar.
+- **Alternatif:** HTML + JavaScript biasa tanpa *build step* (lebih sedikit alat, tapi logika dan markup berulang di tiap halaman). Azure Static Web Apps untuk frontend terpisah (menambah deployment, CORS, dan penanganan token). Three.js untuk 3D sungguhan (menambah ±600 KB dan tidak menambah informasi).
 
 ### 4.12 Login: **email + kata sandi, sesi di cookie**
 | Opsi | Kelebihan | Kekurangan | Keputusan |
@@ -461,7 +463,8 @@ Maks. 5 × 2 vCPU = 10 vCPU. Cek kuota vCPU Container Apps di langganan Azure fo
 Project-ET3204/
 ├── docs/                 PRD, userflow, arsitektur
 ├── shared/               kode Python bersama (status, aturan kredit, akses tabel, path Blob)
-├── api/                  FastAPI + static/ (HTML, JS, Pico.css)
+├── api/                  FastAPI (menyajikan web/dist hasil build)
+├── web/                  React + TypeScript (Vite), ilustrasi isometrik
 ├── worker/               ffprobe/ffmpeg + faster-whisper
 ├── infra/                provision.sh, deploy.sh
 ├── scripts/              loadtest.py, rekaman sampel
