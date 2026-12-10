@@ -1,0 +1,13 @@
+.git
+.venv
+.omc
+.claude
+ref
+models
+**/__pycache__
+**/*.pyc
+web/node_modules
+web/dist
+docs
+tests
+.env
