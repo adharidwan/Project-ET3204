@@ -6,3 +6,6 @@ __pycache__/
 models/
 *.egg-info/
 .pytest_cache/
+
+# video dan unduhan uji e2e lokal
+e2e-hasil/
