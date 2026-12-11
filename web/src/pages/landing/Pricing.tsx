@@ -88,8 +88,9 @@ export function Pricing() {
         ))}
       </div>
       <p className="price-foot">
-        Harga dibandingkan dengan paket Hemat. Pembayaran lewat Midtrans; selama uji coba transaksi memakai simulator,
-        tanpa uang sungguhan.
+        Hitungan menit memakai model Standar. Model Cepat 0,5 kredit per menit, Akurat 2 kredit, dan pisah pembicara
+        menambah 0,5 kredit per menit. Harga dibandingkan dengan paket Hemat. Pembayaran lewat Midtrans; selama uji coba
+        transaksi memakai simulator, tanpa uang sungguhan.
       </p>
     </>
   );
