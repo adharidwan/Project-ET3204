@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { Brand } from "../components/common";
 import { IsoSvg } from "../iso/IsoSvg";
 import { authScene } from "../iso/scenes";
-import { login, register, SIGNUP_BONUS } from "../lib/api";
+import { ApiError, login, register, SIGNUP_BONUS } from "../lib/api";
 
 type Mode = "masuk" | "daftar";
 type Field = "name" | "email" | "password";
@@ -55,8 +55,15 @@ export function AuthPage({ mode }: { mode: Mode }) {
       if (mode === "daftar") await register(name, email, password);
       else await login(email, password);
       navigate("/dasbor");
-    } catch {
-      fail(null, mode === "daftar" ? "Email sudah dipakai. Silakan masuk." : "Email atau kata sandi salah.");
+    } catch (err) {
+      fail(
+        null,
+        err instanceof ApiError
+          ? err.message
+          : mode === "daftar"
+            ? "Email sudah dipakai. Silakan masuk."
+            : "Email atau kata sandi salah.",
+      );
     } finally {
       setBusy(false);
     }

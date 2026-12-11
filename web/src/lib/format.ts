@@ -20,10 +20,17 @@ export function duration(sec: number | null | undefined): string {
   return `${h ? `${h}:` : ""}${mm}:${String(s).padStart(2, "0")}`;
 }
 
-/** 1 kredit per menit, dibulatkan ke atas, minimal 1 */
-export function creditsFor(sec: number): number {
-  return Math.max(1, Math.ceil(sec / 60));
+/** menit × tarif, dibulatkan ke atas, minimal 1. tenths = persepuluhan kredit per menit
+    (sama dengan shared/pricing.py: standar 10 → 12:30 = 13 kredit) */
+export function creditsFor(sec: number, tenths = 10): number {
+  const cs = Math.max(0, Math.round(sec * 100));
+  return Math.max(1, Math.ceil((cs * tenths) / 60_000));
 }
+
+/** 15 → "1,5" kredit per menit */
+export const rate = (tenths: number) => (tenths / 10).toLocaleString("id-ID");
+
+export const speaker = (n: number) => `Pembicara ${n}`;
 
 /** 65 → "00:01:05" */
 export function clock(sec: number): string {

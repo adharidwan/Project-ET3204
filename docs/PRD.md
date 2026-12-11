@@ -4,7 +4,7 @@
 > Proyek: TranscribeFlow: AI Audio & Video Transcription as a Service
 > Mata kuliah: ET3204 Layanan Tersambung dan Komputasi Awan
 > Tim: Adhimas Aryo Bimo (13523052), Muhammad Ghifary Komara Putra (13523066), Muhammad Adha Ridwan (13523098)
-> Status: **Draf v0.4** (10 Des 2026). Versi sederhana untuk tugas besar, dengan login, sistem kredit, dan pembayaran Midtrans (sandbox).
+> Status: **Draf v0.5** (10 Des 2026; tambah pilihan model dan pisah pembicara). Versi sederhana untuk tugas besar, dengan login, sistem kredit, dan pembayaran Midtrans (sandbox).
 > Dokumen terkait: [USERFLOW.md](USERFLOW.md), [ARCHITECTURE.md](ARCHITECTURE.md), [BUSINESS.md](BUSINESS.md) (biaya, BEP, laba), `ref/docs/` (Progress Report 1 & deck proposal)
 
 Tanda **[usulan]** menandai keputusan yang belum dikonfirmasi tim.
@@ -85,6 +85,8 @@ Detail alur dan sketsa tiap halaman ada di [USERFLOW.md](USERFLOW.md).
 | F14 | Pesan jelas saat berkas ditolak, kredit kurang, atau proses gagal | Must |
 | F15 | Hapus job beserta berkasnya | Should |
 | F16 | Worker di-scale otomatis berdasarkan antrean (0–5) | Must |
+| F17 | Pilih model transkripsi: **Cepat**, **Standar** (bawaan), **Akurat**, dengan tarif kredit berbeda | Should |
+| F18 | **Pisahkan pembicara**: tiap kalimat diberi label Pembicara 1, 2, … (jumlah otomatis atau dipilih 2–6) | Should |
 
 ## 7. Aturan
 
@@ -98,7 +100,7 @@ Detail alur dan sketsa tiap halaman ada di [USERFLOW.md](USERFLOW.md).
 
 | Aturan | Nilai |
 |---|---|
-| Satuan | **1 kredit = 1 menit audio**, dibulatkan ke atas per job, minimal 1 (12:30 → 13 kredit) |
+| Satuan | **1 kredit = 1 menit audio dengan model Standar**, dibulatkan ke atas per job, minimal 1 (12:30 → 13 kredit). Model lain dan pisah pembicara memakai tarif di §7.4 |
 | Dasar hitung | Durasi asli yang diukur server, bukan angka dari browser |
 | Bonus daftar | **15 kredit** (dikonfirmasi tim), turun dari 30 karena hitungan BEP ([BUSINESS §6](BUSINESS.md#6-break-even-point-bep)) |
 | Dipotong kapan | Setelah berkas dipastikan valid, sebelum transkripsi |
@@ -120,6 +122,21 @@ Kenapa per menit, bukan per berkas atau per MB: biaya komputasi sebanding dengan
 Pembelian memakai **Midtrans Snap mode sandbox** (QRIS, GoPay, VA; tanpa uang sungguhan). Paket Hemat hanya QRIS/e-wallet karena biaya VA flat Rp4.000. Detail di [ARCHITECTURE §4.13](ARCHITECTURE.md#413-pembayaran-midtrans-snap-mode-sandbox).
 
 Dengan harga ini, biaya Azure ±Rp53 per menit audio, margin per paket 54–63%, dan **BEP ±27 pelanggan bayar per bulan**. Perhitungan lengkap di [BUSINESS.md](BUSINESS.md).
+
+### 7.4 Tarif per model
+
+Biaya satu rekaman = `ceil(menit × tarif)`, minimal 1. Tarif diatur di `shared/pricing.py` atau env `TF_RATES` tanpa mengubah kode.
+
+| Pilihan | Model faster-whisper | Tarif | 12:30 menjadi |
+|---|---|---|---|
+| Cepat | `base` | 0,5 kredit/menit | 7 kredit |
+| Standar (bawaan) | `small` | 1 kredit/menit | 13 kredit |
+| Akurat | `medium` | 2 kredit/menit | 25 kredit |
+| + Pisahkan pembicara | sherpa-onnx (pyannote 3.0 + 3D-Speaker) | +0,5 kredit/menit | Standar: 19 kredit |
+
+Tarif mengikuti beban komputasi: `medium` ±3× lebih lambat dari `small` di CPU, dan pemisahan pembicara menambah satu tahap proses. Angka final disesuaikan setelah RTF diukur (§10).
+
+Label pembicara berupa nomor urut kemunculan, bukan nama orang. Ucapan yang tumpang tindih atau suara yang sangat mirip bisa salah label; ini dicatat sebagai batasan di laporan.
 
 ## 8. Kebutuhan non-fungsional
 

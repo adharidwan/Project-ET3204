@@ -133,7 +133,7 @@ Data kita hanya 3 tabel yang selalu dicari per pengguna atau per job. Tabel di-*
 - **Kenapa FastAPI:** ringan, cepat ditulis, validasi input otomatis, dokumentasi API otomatis (`/docs`) yang berguna untuk demo dan laporan.
 - **Alternatif:** Node.js/Express (worker tetap harus Python, jadi dua bahasa), Flask (setara tapi tanpa validasi & docs otomatis), Django (terlalu besar).
 
-### 4.9 Mesin ASR: **faster-whisper** (model `small`, int8, CPU)
+### 4.9 Mesin ASR: **faster-whisper** (int8, CPU; `base` / `small` / `medium` sesuai pilihan pengguna)
 | Opsi | Kelebihan | Kekurangan | Keputusan |
 |---|---|---|---|
 | **faster-whisper** | Model Whisper terbuka (sesuai narasi PR1), ±4× lebih cepat dari Whisper asli di CPU, mendukung Indonesia & Inggris, gratis | Lebih lambat dari GPU | ✅ **Dipilih** |
@@ -142,8 +142,20 @@ Data kita hanya 3 tabel yang selalu dicari per pengguna atau per job. Tabel di-*
 | OpenAI Whisper API | Mudah | Berbayar, data keluar Azure | ❌ |
 
 - **Kenapa CPU:** Azure for Students umumnya tidak punya kuota GPU.
-- **Kenapa `small`:** kompromi akurasi vs kecepatan di CPU. `base` lebih cepat tapi kurang akurat untuk Bahasa Indonesia; `medium` terlalu lambat. Angka pastinya diukur (PRD §10).
-- Model **dimasukkan ke dalam image** saat build, sehingga worker tidak mengunduh model setiap kali jalan.
+- **Bawaan `small`:** kompromi akurasi vs kecepatan di CPU. Pengguna bisa memilih `base` (Cepat, tarif lebih murah) atau `medium` (Akurat, tarif lebih mahal). Tarif per model ada di PRD §7.4 dan `shared/pricing.py`.
+- Model **dimasukkan ke dalam image** saat build (`worker/download_models.py`, build arg `WHISPER_MODELS`), sehingga worker tidak mengunduh model setiap kali jalan.
+- Audio dibaca sekali dari WAV hasil ffmpeg lalu diberikan ke whisper sebagai array, jadi tidak bergantung pada PyAV.
+
+### 4.9b Pisah pembicara: **sherpa-onnx** (pyannote segmentation 3.0 + 3D-Speaker ERes2Net)
+| Opsi | Kelebihan | Kekurangan | Keputusan |
+|---|---|---|---|
+| **sherpa-onnx** | Ringan, model ONNX ±45 MB, jalan di CPU tanpa PyTorch, tanpa token | Sedikit di bawah pyannote asli | ✅ **Dipilih** |
+| pyannote.audio 3.x | Paling akurat | Butuh PyTorch (image jauh lebih besar), token Hugging Face, lambat di CPU | ❌ |
+| Azure AI Speech diarization | Terkelola | Berbayar per jam, worker kita tidak terpakai | ⏭ pengembangan lanjutan |
+
+Cara kerja di worker (`worker/asr.py`): whisper menghasilkan kata + waktunya; sherpa-onnx menghasilkan potongan "siapa bicara kapan"; tiap kata diberi pembicara dengan tumpang tindih waktu terbesar; segmen whisper dipecah saat pembicara berganti; nomor pembicara diurutkan menurut kemunculan pertama. Jumlah pembicara bisa ditebak otomatis (ambang `DIARIZE_THRESHOLD`) atau ditentukan pengguna (2–6).
+
+Uji pada rekaman 45 detik dua suara (`scripts/samples/rapat-dua-orang.mp3`): 11 dari 11 kalimat diberi label benar; proses ±25 detik di laptop (whisper `small` + pisah pembicara, termasuk memuat model).
 
 ### 4.10 Pra-proses audio: **ffmpeg / ffprobe**
 - **Kenapa:** standar de facto untuk membaca hampir semua format audio/video. `ffprobe` mengukur durasi asli (dasar perhitungan kredit), `ffmpeg` mengubah ke WAV mono 16 kHz untuk Whisper.
@@ -200,7 +212,9 @@ Lihat §5 untuk aturannya. Alternatif yang dipertimbangkan:
 | Kuota per bulan (mis. 60 menit/bulan) tanpa kredit | Paling sederhana | Tidak ada cerita top-up / bisnis | ❌ |
 
 ### 4.15 Deploy: **skrip Azure CLI**
-- **Kenapa:** semua resource dibuat dengan `infra/provision.sh` dan di-deploy dengan `infra/deploy.sh` (`az acr build` + `az containerapp update`). Bisa diulang dan terdokumentasi, tanpa harus belajar Bicep/Terraform dulu.
+- **Kenapa:** semua resource dibuat dengan `infra/provision.sh` dan di-deploy dengan `infra/deploy.sh` (`docker build` + `docker push` ke ACR, lalu `az containerapp create/update`). Bisa diulang dan terdokumentasi, tanpa harus belajar Bicep/Terraform dulu.
+- **Region:** Storage dan ACR di `indonesiacentral` (data tetap di Indonesia); Container Apps (`api` + `worker`) di `eastasia`. Langganan Azure for Students tim hanya mengizinkan `japanwest`, `eastasia`, `indonesiacentral`, `indiasouthcentral`, `centralindia`. Per Des 2026 `indonesiacentral` menolak environment Container Apps baru selain mode Express (`ManagedEnvironmentCapacityError`), padahal mode Express tidak mendukung Jobs. Akibatnya worker menarik image dan rekaman lintas region (Hong Kong ↔ Jakarta); untuk skala tubes biayanya kecil.
+- **Build di mesin lokal:** langganan Azure for Students menolak ACR Tasks (`az acr build` → `TasksOperationsNotAllowed`), jadi image dibangun dengan Docker di laptop lalu di-push. Image worker ±2 GB karena model ikut dibakar.
 - **Alternatif:** klik manual di Portal (tidak bisa diulang), Bicep/Terraform + GitHub Actions (lebih "benar", tapi menambah waktu). Pengembangan lanjutan.
 
 ## 5. Sistem kredit
@@ -209,7 +223,7 @@ Lihat §5 untuk aturannya. Alternatif yang dipertimbangkan:
 
 | Aturan | Nilai |
 |---|---|
-| Satuan | **1 kredit = 1 menit audio**, dibulatkan ke atas per job, minimal 1. Contoh: 12:30 → 13 kredit; 0:40 → 1 kredit. |
+| Satuan | **1 kredit = 1 menit audio dengan model Standar**, dibulatkan ke atas per job, minimal 1. Contoh: 12:30 → 13 kredit; 0:40 → 1 kredit. Rumus umum `ceil(menit × tarif)`; tarif Cepat 0,5, Standar 1, Akurat 2, +0,5 bila pembicara dipisah (PRD §7.4). |
 | Dasar hitung | Durasi **asli** hasil `ffprobe` di worker, bukan durasi yang dilaporkan browser |
 | Bonus pendaftaran | **15 kredit** (dikonfirmasi tim; ±1 rekaman kuliah pendek). Turun dari 30 karena hitungan BEP ([BUSINESS §6](BUSINESS.md#6-break-even-point-bep)). |
 | Kapan dipotong | Setelah worker memastikan berkas valid, **sebelum** transkripsi dimulai |
@@ -326,7 +340,10 @@ Partisinya `"order"` karena notifikasi Midtrans hanya membawa `order_id`; `user_
 | `estimated_duration_sec` | dari browser, hanya untuk perkiraan |
 | `duration_sec` | durasi asli dari `ffprobe` |
 | `credits_charged` | kredit yang dipotong (0 jika belum/tidak) |
-| `model` | mis. `faster-whisper-small-int8` |
+| `model` | pilihan pengguna: `cepat` / `standar` / `akurat` |
+| `diarize`, `speakers` | pisah pembicara; jumlah pembicara (0 = otomatis, setelah selesai = jumlah terdeteksi) |
+| `estimated_credits` | perkiraan dari durasi browser, hanya untuk tampilan |
+| `process_sec`, `rtf` | lama proses dan *real-time factor*, ditulis worker untuk laporan |
 | `created_at`, `queued_at`, `started_at`, `completed_at` | untuk menghitung lama antre & lama proses |
 
 Saat daftar, `api` membuat baris `users`, lalu baris `balance` = 15 dan `bonus-signup` dalam satu transaksi. Kalau langkah kedua gagal, `api` membuatnya saat pengguna pertama kali login.
@@ -383,9 +400,11 @@ Detail lain dibaca dari tabel, sehingga pesan tidak bisa basi.
   "language": "id",
   "duration_sec": 3492.4,
   "model": "faster-whisper-small-int8",
+  "diarize": true,
+  "speakers": 2,
   "segments": [
-    { "start": 1.02, "end": 6.40, "text": "Selamat pagi semuanya, terima kasih sudah hadir." },
-    { "start": 7.10, "end": 14.85, "text": "Hari ini kita akan membahas komputasi awan." }
+    { "start": 1.02, "end": 6.40, "text": "Selamat pagi semuanya, terima kasih sudah hadir.", "speaker": 1 },
+    { "start": 7.10, "end": 14.85, "text": "Pagi. Hari ini kita bahas komputasi awan?", "speaker": 2 }
   ]
 }
 ```
@@ -412,12 +431,13 @@ Semua `/api/*` selain `auth/*` wajib login (cookie sesi). Job milik pengguna lai
 | `POST /api/auth/login` | Masuk → pasang cookie sesi |
 | `POST /api/auth/logout` | Keluar → hapus cookie |
 | `GET /api/me` | Nama, email, saldo kredit |
+| `GET /api/config` | Pilihan model + tarif, paket, batas berkas, mode pembayaran (publik) |
 | `GET /api/credits/packages` | Daftar paket & harga (publik, juga dipakai landing page) |
 | `GET /api/credits/transactions` | Riwayat transaksi kredit |
 | `POST /api/credits/orders` | Buat order paket → `{ order_id, snap_token }` |
 | `GET /api/credits/orders/{id}` | Cek & selesaikan order (cek Status API Midtrans) → `{ status, balance }` |
 | `POST /api/payments/midtrans/notify` | Notifikasi Midtrans (publik, diverifikasi dengan `signature_key`) |
-| `POST /api/jobs` | Buat job (cek saldo vs perkiraan) → `{ job_id, upload_url, estimated_credits }` |
+| `POST /api/jobs` | Buat job (bahasa, model, pisah pembicara, jumlah pembicara; cek saldo vs perkiraan) → `{ job, upload_url }` |
 | `POST /api/jobs/{id}/submit` | Masukkan ke antrean → `202` |
 | `GET /api/jobs` | Daftar job milik pengguna |
 | `GET /api/jobs/{id}` | Detail & status |
@@ -431,9 +451,9 @@ Semua `/api/*` selain `auth/*` wajib login (cookie sesi). Job milik pengguna lai
 | Service | Pemicu | Aturan **[usulan]** | Ukuran |
 |---|---|---|---|
 | `api` | HTTP | min 0 (min 1 saat demo), max 2 | 0,5 vCPU / 1 GiB |
-| `worker` | Panjang antrean `transcribe-jobs` (scaler KEDA `azure-queue`) | 1 eksekusi per pesan, maks. 5 paralel, cek antrean tiap 10 detik | 2 vCPU / 4 GiB |
+| `worker` | Panjang antrean `transcribe-jobs` (scaler KEDA `azure-queue`) | 1 eksekusi per pesan, maks. 4 paralel, cek antrean tiap 10 detik | 2 vCPU / 4 GiB |
 
-Maks. 5 × 2 vCPU = 10 vCPU. Cek kuota vCPU Container Apps di langganan Azure for Students sebelum menaikkan angka ini.
+Kuota Container Apps langganan Azure for Students di `eastasia` 10 vCPU. 4 worker × 2 vCPU + `api` maks. 2 × 0,5 vCPU = 9 vCPU. Naikkan `MAX_WORKERS` hanya kalau kuotanya ditambah.
 
 ## 11. Keamanan (cukup untuk tubes)
 

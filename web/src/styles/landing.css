@@ -780,24 +780,90 @@
   max-width: 46ch;
 }
 
-/* gelombang + teks + garis putar */
+/* gelombang audio yang diputar + transkrip yang muncul mengikuti waktunya */
 .viz-lines {
   position: relative;
-  margin-top: 1.5rem;
-  display: grid;
-  gap: 0.625rem;
-  padding-bottom: 1.5rem;
-  -webkit-mask-image: linear-gradient(90deg, #000 70%, transparent);
-  mask-image: linear-gradient(90deg, #000 70%, transparent);
+  margin-top: 1.125rem;
+  padding: 0.375rem 0 1.5rem; /* ruang untuk ujung garis putar */
+  min-width: 0;
+  overflow: hidden; /* kalimat panjang dipotong, kartu tidak ikut melebar */
 }
 
-.viz-lines div {
+.lw-wave {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.lw-time {
+  flex: none;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.lw-bars {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 2.25rem;
+}
+
+.lw-bars i {
+  width: 3px;
+  border-radius: 2px;
+  background: #d5d9e3;
+  transition: background-color 0.2s;
+}
+
+.lw-bars i.is-played {
+  background: var(--sinyal);
+}
+
+.lw-bars i.is-hot {
+  animation: bar 0.5s ease-in-out infinite;
+}
+
+.lw-head {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 3px;
+  background: linear-gradient(var(--sinyal), var(--violet));
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9);
+}
+
+.viz-lines .lw-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  -webkit-mask-image: linear-gradient(90deg, #000 70%, transparent);
+  mask-image: linear-gradient(90deg, #000 70%, transparent);
+  transition: opacity 0.5s;
+}
+
+.viz-lines.is-ending .rows {
+  opacity: 0;
+}
+
+.viz-lines .lw-rows div {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   font-size: var(--t-sm);
   color: var(--ink-3);
   white-space: nowrap;
+}
+
+.viz-lines .lw-rows span {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .viz-lines .bars {
@@ -820,19 +886,21 @@
 }
 
 .viz-lines .is-now span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5em;
   background: var(--stabilo-soft);
   border-radius: 4px;
   padding: 0 0.25rem;
 }
 
-.playhead {
-  position: absolute;
-  top: -0.25rem;
-  bottom: 1.25rem;
-  left: 52px;
-  width: 3px;
-  border-radius: 3px;
-  background: linear-gradient(var(--sinyal), var(--violet));
+.viz-lines .is-now .caret {
+  height: 1em;
+  margin-left: 1px;
+}
+
+.viz-lines .is-wait {
+  visibility: hidden;
 }
 
 /* video dengan teks subtitle */
@@ -886,38 +954,31 @@
   background: var(--ink);
 }
 
-/* diagram bahasa */
-.viz-lang {
+/* label pembicara */
+.viz-spk {
   margin-top: 1.25rem;
-  width: 100%;
-  max-height: 140px;
   padding-bottom: 1.25rem;
+  display: grid;
+  gap: 0.625rem;
+  align-self: end;
 }
 
-.viz-lang path {
-  stroke: #c9cedb;
-  stroke-width: 1.5;
-  stroke-dasharray: 3 4;
+.viz-spk div {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  align-items: center;
+  gap: 0.625rem;
 }
 
-.viz-lang rect {
-  fill: var(--lp-card);
-  stroke: var(--line);
+.viz-spk .spk {
+  margin: 0;
+  justify-self: start;
 }
 
-.viz-lang text {
-  font: 600 11px var(--font-body);
-  fill: var(--ink-2);
-  text-anchor: middle;
-}
-
-.viz-lang .hub {
-  fill: var(--ink);
-}
-
-.viz-lang .hub-t {
-  fill: #fff;
-  font-size: 10px;
+.viz-spk i {
+  height: 8px;
+  border-radius: 4px;
+  background: #d5d9e3;
 }
 
 /* durasi → kredit */
@@ -1640,6 +1701,7 @@ input[type="range"] {
 @media (prefers-reduced-motion: reduce) {
   .caret,
   .bars.is-live i,
+  .lw-bars i.is-hot,
   .pool-workers .is-on .meter i {
     animation: none;
   }

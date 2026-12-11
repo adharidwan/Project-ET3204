@@ -24,14 +24,22 @@ export interface Job {
   /** detik; null bila belum terbaca */
   duration: number | null;
   lang: Lang;
+  /** id model: cepat / standar / akurat */
+  model: string;
+  /** pembicara dipisahkan (Pembicara 1, 2, ...) */
+  diarize: boolean;
+  /** jumlah pembicara: pilihan pengguna atau hasil deteksi; null = otomatis/belum */
+  speakers: number | null;
   /** kredit terpakai; null bila belum dipotong */
   credits: number | null;
+  /** perkiraan kredit dari durasi yang dibaca browser */
+  estimate: number | null;
   status: JobStatus;
   created: string;
   /** lama proses dalam menit */
-  took?: number;
-  code?: ErrorCode;
-  error?: string;
+  took?: number | null;
+  code?: ErrorCode | null;
+  error?: string | null;
 }
 
 export interface LedgerEntry {
@@ -60,5 +68,21 @@ export interface Pack {
   va: boolean;
 }
 
-/** [mulai, selesai, teks] dalam detik */
-export type Segment = readonly [number, number, string];
+/** [mulai, selesai, teks, pembicara?] dalam detik; pembicara mulai dari 1 */
+export type Segment = readonly [number, number, string, number?];
+
+export interface AsrModel {
+  id: string;
+  name: string;
+  /** persepuluhan kredit per menit: 10 = 1 kredit/menit */
+  tenths: number;
+  blurb: string;
+}
+
+export interface AppConfig {
+  models: AsrModel[];
+  defaultModel: string;
+  diarizeTenths: number;
+  speakers: { min: number; max: number };
+  payment: { mode: "midtrans" | "simulasi"; clientKey: string; snapJs: string };
+}

@@ -1,12 +1,72 @@
+import { useRef } from "react";
 import { StatusBadge } from "../../components/common";
+import { useLoopClock } from "../../lib/hooks";
 import { Bars, ClockIcon } from "./icons";
 
+/* detik mulai tiap kalimat dalam rekaman contoh */
 const LINES = [
-  ["00:00:01", "Selamat pagi semuanya, terima kasih sudah hadir."],
-  ["00:00:05", "Hari ini kita membahas komputasi awan."],
-  ["00:00:11", "Bayangkan seratus orang mengunggah bersamaan."],
-  ["00:00:16", "Mesin baru dinyalakan saat antrean terisi."],
+  [1, "Selamat pagi semuanya, terima kasih sudah hadir."],
+  [5, "Hari ini kita membahas komputasi awan."],
+  [11, "Bayangkan seratus orang mengunggah bersamaan."],
+  [16, "Mesin baru dinyalakan saat antrean terisi."],
 ] as const;
+const LENGTH = 21.5; // panjang rekaman contoh, detik
+const TYPE = 24; // huruf per detik saat transkrip "ditulis"
+const BARS = 64;
+/* tinggi batang gelombang: ramai saat ada yang bicara, sepi di jeda antarkalimat */
+const WAVE = Array.from({ length: BARS }, (_, k) => {
+  const sec = (k / BARS) * LENGTH;
+  const talking = LINES.some(([start]) => sec >= start && sec < start + 3.4);
+  const shape = Math.abs(Math.sin(k * 0.9) * Math.sin(k * 0.23 + 1));
+  return talking ? 30 + shape * 70 : 10 + shape * 14;
+});
+
+const stamp = (sec: number) => `00:00:${String(Math.floor(sec)).padStart(2, "0")}`;
+
+/** gelombang audio yang diputar, dan transkrip yang muncul kalimat demi kalimat mengikuti waktunya */
+function LiveLines() {
+  const ref = useRef<HTMLDivElement>(null);
+  const clock = useLoopClock(LENGTH, ref);
+  const t = clock ?? 7; // gerak dikurangi: tampilkan keadaan diam di tengah rekaman
+  const progress = t / LENGTH;
+  const head = Math.floor(progress * BARS);
+  const now = LINES.reduce((cur, [start], k) => (t >= start ? k : cur), -1);
+  const ending = clock !== null && t > LENGTH - 0.7;
+
+  return (
+    <div className={`viz-lines${ending ? " is-ending" : ""}`} aria-hidden="true" ref={ref}>
+      <div className="lw-wave">
+        <span className="lw-time">{stamp(t)}</span>
+        <span className="lw-bars">
+          {WAVE.map((h, k) => (
+            <i
+              key={k}
+              className={k < head ? (head - k < 4 && clock !== null ? "is-played is-hot" : "is-played") : undefined}
+              style={{ height: `${h}%` }}
+            />
+          ))}
+          <b className="lw-head" style={{ left: `${progress * 100}%` }} />
+        </span>
+      </div>
+      <div className="lw-rows">
+        {LINES.map(([start, text], k) => {
+          const shown = clock === null ? text : text.slice(0, Math.max(0, Math.floor((t - start) * TYPE)));
+          const writing = clock !== null && k === now && shown.length < text.length;
+          return (
+            <div key={start} className={k === now ? "is-now" : k > now && clock !== null ? "is-wait" : undefined}>
+              <Bars n={10} className={k === now ? "bars is-live" : "bars"} />
+              <time>{stamp(start)}</time>
+              <span>
+                {shown}
+                {writing && <i className="caret" />}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export function Features() {
   return (
@@ -14,16 +74,7 @@ export function Features() {
       <article className="card card-wide">
         <h3>Setiap kalimat punya waktunya</h3>
         <p>Mesin pengenal suara menulis kalimat lengkap dengan menit dan detiknya, jadi bagian penting mudah dicari lagi.</p>
-        <div className="viz-lines" aria-hidden="true">
-          {LINES.map(([t, text], k) => (
-            <div key={t} className={k === 1 ? "is-now" : undefined}>
-              <Bars n={10} />
-              <time>{t}</time>
-              <span>{text}</span>
-            </div>
-          ))}
-          <i className="playhead" />
-        </div>
+        <LiveLines />
       </article>
 
       <article className="card card-wide">
@@ -41,33 +92,26 @@ export function Features() {
       </article>
 
       <article className="card">
-        <h3>Indonesia dan Inggris</h3>
-        <p>Pilih bahasanya sebelum mulai supaya hasilnya lebih akurat.</p>
-        <svg className="viz-lang" viewBox="0 0 240 120" aria-hidden="true">
-          <path d="M120 60 L48 26 M120 60 L48 94 M120 60 L192 26 M120 60 L192 94" />
-          <circle className="hub" cx="120" cy="60" r="22" />
-          <text x="120" y="65" className="hub-t">
-            ID / EN
-          </text>
+        <h3>Tahu siapa yang bicara</h3>
+        <p>Untuk rapat dan wawancara, tiap kalimat diberi label Pembicara 1, 2, dan seterusnya. Indonesia atau Inggris.</p>
+        <div className="viz-spk" aria-hidden="true">
           {[
-            [48, 26, "kuliah"],
-            [48, 94, "rapat"],
-            [192, 26, "lecture"],
-            [192, 94, "meeting"],
-          ].map(([x, y, w]) => (
-            <g key={String(w)}>
-              <rect x={Number(x) - 30} y={Number(y) - 11} width="60" height="22" rx="11" />
-              <text x={x} y={Number(y) + 4}>
-                {w}
-              </text>
-            </g>
+            [1, 78],
+            [2, 54],
+            [1, 66],
+            [3, 42],
+          ].map(([n, w], k) => (
+            <div key={k}>
+              <span className={`spk spk-${n}`}>Pembicara {n}</span>
+              <i style={{ width: `${w}%` }} />
+            </div>
           ))}
-        </svg>
+        </div>
       </article>
 
       <article className="card">
         <h3>Bayar per menit</h3>
-        <p>1 kredit untuk 1 menit rekaman, dibulatkan ke atas. Gagal karena sistem, kredit kembali.</p>
+        <p>Model Standar 1 kredit per menit. Cepat setengahnya, Akurat dua kali. Gagal karena sistem, kredit kembali.</p>
         <div className="viz-calc" aria-hidden="true">
           <span className="num">12:30</span>
           <i />

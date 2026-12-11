@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 import { BackLink, StatusBadge } from "../components/common";
 import { IsoSvg } from "../iso/IsoSvg";
 import { waitingScene } from "../iso/scenes";
-import { simulateWorker, transcriptOf, useAccount } from "../lib/api";
-import { LANG, clock, creditsFor, duration, toSrt, toTxt, toVtt } from "../lib/format";
-import type { Job as JobT, JobStatus, Segment } from "../lib/types";
+import { ApiError, deleteJob, downloadUrl, fetchTranscript, useConfig, useJob, type Transcript as TranscriptT } from "../lib/api";
+import { LANG, clock, duration, speaker } from "../lib/format";
+import type { Job as JobT, JobStatus } from "../lib/types";
 
 const WAITING = waitingScene();
 
@@ -13,20 +13,39 @@ const TRACK = ["Diunggah", "Antre", "Diproses", "Selesai"] as const;
 const ORDER: Record<JobStatus, number> = { awaiting_upload: 0, queued: 1, processing: 2, completed: 3, failed: 3 };
 
 const FORMATS = [
-  { ext: "txt", label: "Teks biasa", make: toTxt },
-  { ext: "srt", label: "Subtitle", make: toSrt },
-  { ext: "vtt", label: "Subtitle web", make: toVtt },
+  { ext: "txt", label: "Teks biasa" },
+  { ext: "srt", label: "Subtitle" },
+  { ext: "vtt", label: "Subtitle web" },
 ] as const;
 
 export function Job() {
   const { id = "" } = useParams();
-  const { jobs } = useAccount();
-  const job = jobs.find((j) => j.id === id);
+  const job = useJob(id);
+  const [transcript, setTranscript] = useState<TranscriptT | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const done = job?.status === "completed";
 
-  /* pengganti polling GET /api/jobs/{id} tiap 5 detik */
-  useEffect(() => simulateWorker(id), [id]);
+  useEffect(() => {
+    if (!done) return;
+    let alive = true;
+    fetchTranscript(id)
+      .then((t) => alive && setTranscript(t))
+      .catch((e: unknown) => alive && setLoadError(e instanceof ApiError ? e.message : "Transkrip gagal dimuat."));
+    return () => {
+      alive = false;
+    };
+  }, [id, done]);
 
-  if (!job) {
+  if (job === undefined) {
+    return (
+      <>
+        <BackLink />
+        <p className="hint">Memuat transkripsi…</p>
+      </>
+    );
+  }
+
+  if (job === null) {
     return (
       <>
         <BackLink />
@@ -43,7 +62,6 @@ export function Job() {
     );
   }
 
-  const done = job.status === "completed";
   const at = ORDER[job.status];
 
   return (
@@ -88,37 +106,62 @@ export function Job() {
 
       <div className={`job-layout${done ? "" : " is-solo"}`}>
         <section className="panel" aria-live="polite">
-          {done ? <Transcript segments={transcriptOf(job.id)} /> : <Waiting status={job.status} />}
+          {done ? (
+            transcript ? (
+              <Transcript data={transcript} />
+            ) : (
+              <p className="hint transcript">{loadError || "Memuat transkrip…"}</p>
+            )
+          ) : (
+            <Waiting status={job.status} />
+          )}
         </section>
-        {done && <Downloads job={job} segments={transcriptOf(job.id)} />}
+        {(done || job.status === "failed") && <Side job={job} />}
       </div>
     </>
   );
 }
 
 function Meta({ job }: { job: JobT }) {
+  const { models } = useConfig();
+  const model = models.find((m) => m.id === job.model)?.name ?? job.model;
   const credit =
-    job.status === "failed"
+    job.status === "failed" && !job.credits
       ? "tidak dipotong"
       : job.credits == null
-        ? `±${creditsFor(job.duration ?? 60)} kredit`
+        ? job.estimate
+          ? `±${job.estimate} kredit`
+          : "dihitung saat diproses"
         : `${job.credits} kredit`;
   return (
     <div className="job-meta">
       <span>
-        Durasi <b className="num">{job.status === "queued" ? "—" : duration(job.duration)}</b>
+        Durasi <b className="num">{duration(job.duration)}</b>
       </span>
       <span>
         Bahasa <b>{LANG[job.lang]}</b>
       </span>
       <span>
+        Model <b>{model}</b>
+      </span>
+      <span>
+        Pembicara{" "}
+        <b>
+          {!job.diarize
+            ? "tidak dipisah"
+            : job.speakers
+              ? `${job.speakers} orang`
+              : "dideteksi otomatis"}
+        </b>
+      </span>
+      <span>
         Kredit <b className="num">{credit}</b>
       </span>
-      {job.took && (
+      {job.took ? (
         <span>
           Lama proses <b className="num">{job.took} menit</b>
         </span>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -126,7 +169,7 @@ function Meta({ job }: { job: JobT }) {
 function Waiting({ status }: { status: JobStatus }) {
   const [title, text] =
     status === "failed"
-      ? ["Transkripsi tidak selesai", "Alasannya ada di atas. Kredit tidak dipotong."]
+      ? ["Transkripsi tidak selesai", "Alasannya ada di atas."]
       : status === "processing"
         ? ["Sedang ditulis", "Mesin sedang mengubah suara jadi teks. Kredit sudah dipotong sesuai durasi."]
         : ["Menunggu giliran", "Rekamanmu sudah aman di antrean. Mesin akan menyala dan mengerjakannya."];
@@ -146,7 +189,7 @@ function highlight(text: string, q: string) {
   return text.split(re).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
 }
 
-function Transcript({ segments }: { segments: readonly Segment[] }) {
+function Transcript({ data }: { data: TranscriptT }) {
   const [q, setQ] = useState("");
   const query = q.trim();
   return (
@@ -159,39 +202,68 @@ function Transcript({ segments }: { segments: readonly Segment[] }) {
         <span className="visually-hidden">Cari di transkrip</span>
         <input type="search" placeholder="Cari kata di transkrip" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
-      <ol className="seg-list transcript">
-        {segments.map(([s, , t]) => (
-          <li className="seg" key={s}>
-            <time>{clock(s)}</time>
-            <p>{highlight(t, query)}</p>
-          </li>
-        ))}
-      </ol>
+      {data.segments.length === 0 ? (
+        <p className="hint transcript">Tidak ada ucapan yang terdengar di rekaman ini.</p>
+      ) : (
+        <ol className="seg-list transcript">
+          {data.segments.map(([s, , t, spk], k) => {
+            const prev = data.segments[k - 1];
+            const showSpeaker = spk != null && (!prev || prev[3] !== spk);
+            return (
+              <li className={`seg${spk != null && !showSpeaker ? " is-cont" : ""}`} key={`${s}-${k}`}>
+                <time>{clock(s)}</time>
+                <div>
+                  {showSpeaker && <span className={`spk spk-${((spk - 1) % 6) + 1}`}>{speaker(spk)}</span>}
+                  <p>{highlight(t, query)}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </>
   );
 }
 
-function Downloads({ job, segments }: { job: JobT; segments: readonly Segment[] }) {
-  const base = useMemo(() => job.file.replace(/\.[^.]+$/, ""), [job.file]);
-  /* TODO(api): GET /api/jobs/{id}/download?format=... */
-  const save = (ext: string, body: string) => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([body], { type: "text/plain;charset=utf-8" }));
-    a.download = `${base}.${ext}`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+function Side({ job }: { job: JobT }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
   return (
     <aside className="panel panel-pad">
-      <h2 className="side-h">Unduh hasil</h2>
-      <div className="downloads">
-        {FORMATS.map((f) => (
-          <button key={f.ext} className="btn btn-quiet" type="button" onClick={() => save(f.ext, f.make(segments))}>
-            {f.label} <span>.{f.ext}</span>
-          </button>
-        ))}
-      </div>
-      <p className="hint after">Berkas asli dihapus otomatis 7 hari setelah diunggah. Transkrip tetap ada.</p>
+      {job.status === "completed" && (
+        <>
+          <h2 className="side-h">Unduh hasil</h2>
+          <div className="downloads">
+            {FORMATS.map((f) => (
+              <a key={f.ext} className="btn btn-quiet" href={downloadUrl(job.id, f.ext)} download>
+                {f.label} <span>.{f.ext}</span>
+              </a>
+            ))}
+          </div>
+          <p className="hint after">
+            {job.diarize ? "Setiap baris diberi label pembicara. " : ""}Berkas asli dihapus otomatis 7 hari setelah
+            diunggah. Transkrip tetap ada.
+          </p>
+        </>
+      )}
+      <button
+        className="btn btn-quiet btn-block after"
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          if (!window.confirm(`Hapus ${job.file} beserta transkripnya? Ini tidak bisa dibatalkan.`)) return;
+          setBusy(true);
+          try {
+            await deleteJob(job.id);
+            navigate("/dasbor");
+          } catch (e) {
+            window.alert(e instanceof ApiError ? e.message : "Gagal menghapus.");
+            setBusy(false);
+          }
+        }}
+      >
+        Hapus transkripsi
+      </button>
     </aside>
   );
 }
