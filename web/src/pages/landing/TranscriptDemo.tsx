@@ -272,7 +272,7 @@ export function TranscriptDemo() {
           <pre className="code-out">{toTxt(PLAIN)}</pre>
         </div>
         <p className="hint after">
-          Hasil asli TranscribeFlow (model Akurat), tanpa disunting. Rekaman: {DEMO_AUDIO.credit},{" "}
+          Hasil TranscribeFlow model Akurat dengan daftar istilah astronomi sebagai petunjuk, tanpa disunting. Rekaman: {DEMO_AUDIO.credit},{" "}
           <a className="link" href={DEMO_AUDIO.source} target="_blank" rel="noreferrer">
             Wikimedia Commons
           </a>
