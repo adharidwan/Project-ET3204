@@ -1,0 +1,2 @@
+# skrip bash harus LF, termasuk saat di-checkout di Windows
+*.sh text eol=lf
