@@ -35,8 +35,36 @@ PAYMENT_MIX = {"qris": 0.70, "gopay": 0.20, "va": 0.10}  # asumsi pilihan pembel
 # --- Worker ---
 WORKER_VCPU = 2
 WORKER_GIB = 4
-RTF = 0.6                   # waktu proses / durasi audio (asumsi, diukur nanti)
-JOB_OVERHEAD_S = 30         # unduh berkas, muat model, ffmpeg (asumsi)
+# RTF terukur di Azure, 11 Des 2026 (docs/data/rtf-2026-12-11.md), rekaman 3 menit, termasuk muat model
+RTF_MEASURED = {            # (model, pisah pembicara): RTF
+    ("cepat", False): 0.04,
+    ("standar", False): 0.17,
+    ("akurat", False): 0.46,
+    ("cepat", True): 0.24,
+    ("standar", True): 0.32,
+    ("akurat", True): 0.72,
+}
+CREDITS_PER_MIN = {"cepat": 0.5, "standar": 1.0, "akurat": 2.0}  # shared/pricing.py
+DIARIZE_CREDITS_PER_MIN = 0.5
+# porsi kredit yang dihabiskan di tiap pilihan (asumsi; Standar bawaan)
+CREDIT_MIX = {
+    ("cepat", False): 0.10,
+    ("standar", False): 0.60,
+    ("akurat", False): 0.10,
+    ("standar", True): 0.15,
+    ("akurat", True): 0.05,
+}
+
+
+def rtf_per_credit(model: str, diarize: bool) -> float:
+    """Detik proses per detik audio, dibagi kredit per menit: biaya komputasi yang ditanggung 1 kredit."""
+    return RTF_MEASURED[(model, diarize)] / (CREDITS_PER_MIN[model] + (DIARIZE_CREDITS_PER_MIN if diarize else 0))
+
+
+# RTF efektif per kredit (rata-rata tertimbang). Seluruh perhitungan di bawah memakai "1 kredit = 1 menit
+# dengan RTF ini", jadi biaya per kredit sudah memperhitungkan campuran model.
+RTF = round(sum(share * rtf_per_credit(m, d) for (m, d), share in CREDIT_MIX.items()), 3)
+JOB_OVERHEAD_S = 70         # terukur: KEDA mendeteksi pesan + nyala container + tarik image ±2 GB (anggap ditagih semua)
 AVG_JOB_MIN = 15            # rata-rata durasi rekaman per job (asumsi)
 AVG_MB_PER_AUDIO_MIN = 10   # rata-rata ukuran unggahan per menit (campuran audio/video)
 RETENTION_DAYS = 7
@@ -66,7 +94,7 @@ CONVERSION = 0.10           # 10% pendaftar akhirnya membeli (asumsi)
 # --- Beban puncak ---
 PEAK_SHARE = 0.5            # 50% volume harian datang dalam jam sibuk
 PEAK_HOURS = 4
-MAX_WORKERS = 5
+MAX_WORKERS = 4             # kuota Azure for Students 10 vCPU (infra/config.sh)
 
 
 # ============================================================================
@@ -209,6 +237,15 @@ def main():
     print(f"| **Total per menit audio** (job rata-rata {AVG_JOB_MIN} menit) | **{rp(variable_cost_per_min())}** |")
     print(f"| Biaya bonus per pendaftar ({SIGNUP_BONUS} kredit, dipakai {BONUS_USAGE:.0%}) | {rp(bonus_cost_per_signup())} |")
 
+    print("\n## Biaya komputasi per pilihan model (terukur)\n")
+    print("| Pilihan | RTF | Kredit/menit | Biaya worker per menit audio | Biaya per kredit |\n|---|---|---|---|---|")
+    per_s = (WORKER_VCPU * CA_VCPU_ACTIVE + WORKER_GIB * CA_MEM_ACTIVE) * USD_TO_IDR
+    for (m, d), r in RTF_MEASURED.items():
+        cpm = CREDITS_PER_MIN[m] + (DIARIZE_CREDITS_PER_MIN if d else 0)
+        label = m.capitalize() + (" + pisah" if d else "")
+        print(f"| {label} | {r} | {cpm:g} | {rp(r * 60 * per_s)} | {rp(r * 60 * per_s / cpm)} |")
+    print(f"\nRTF efektif per kredit (campuran model): **{RTF}**")
+
     print("\n## Unit economics per paket\n")
     print("| Paket | Kredit | Harga | Harga/menit | Biaya bayar | Biaya Azure | Margin | Margin % |")
     print("|---|---|---|---|---|---|---|---|")
@@ -255,7 +292,7 @@ def main():
 
     print("\n## Sensitivitas BEP produksi: kecepatan worker (RTF)\n")
     print("| RTF | Biaya per menit audio | BEP pembeli/bulan |\n|---|---|---|")
-    for r in (0.3, 0.6, 1.0, 1.5):
+    for r in (RTF, 0.3, 0.6, 1.0):
         RTF = r
         print(f"| {r} | {rp(variable_cost_per_min())} | {bep_str(True, True)} |")
     RTF = base_r

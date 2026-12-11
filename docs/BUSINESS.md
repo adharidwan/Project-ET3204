@@ -1,6 +1,6 @@
 # Analisis Bisnis — TranscribeFlow
 
-> Status: **Draf v0.1** (10 Des 2026)
+> Status: **v0.2** (11 Des 2026): RTF dan waktu nyala worker diganti angka terukur di Azure ([data](data/rtf-2026-12-11.md)); tarif per model ikut dihitung.
 > Dokumen terkait: [PRD.md](PRD.md), [ARCHITECTURE.md](ARCHITECTURE.md)
 > Semua angka dihitung oleh [`scripts/business_model.py`](../scripts/business_model.py). Ubah asumsi di bagian atas skrip, lalu jalankan `python scripts/business_model.py` untuk menghitung ulang.
 
@@ -12,20 +12,22 @@ Dokumen ini menjawab tiga pertanyaan: **berapa biaya melayani 1 menit audio**, *
 
 | | Nilai |
 |---|---|
-| Biaya Azure per menit audio | **±Rp53** |
-| Harga jual per menit | Rp120–167 (tergantung paket) |
-| Margin kotor per paket | **54–63%** setelah biaya Azure & biaya pembayaran |
+| Biaya Azure per menit audio (campuran model, terukur) | **±Rp22** |
+| Harga jual per kredit | Rp120–167 (tergantung paket); 1 kredit = 1 menit model Standar |
+| Margin kotor per paket | **80–82%** setelah biaya Azure & biaya pembayaran |
 | Biaya tetap per bulan (produksi) | ±Rp470 ribu, atau ±Rp345 ribu setelah *free grant* Azure |
-| **BEP** | **27 pelanggan bayar per bulan** (±270 pendaftar, konversi 10%) |
-| Laba pada 100 pelanggan bayar/bulan | **±Rp977 ribu/bulan** |
-| Laba pada 250 pelanggan bayar/bulan | **±Rp3,0 juta/bulan** |
+| **BEP** | **15 pelanggan bayar per bulan** (±150 pendaftar, konversi 10%) |
+| Laba pada 100 pelanggan bayar/bulan | **±Rp2,1 juta/bulan** |
+| Laba pada 250 pelanggan bayar/bulan | **±Rp5,7 juta/bulan** |
 | Selama tubes (`api` scale ke 0) | BEP cukup **5 pelanggan bayar** |
 
 **Tiga temuan penting:**
 
-1. **Bonus daftar 30 kredit terlalu mahal.** Kalau konversi hanya 5%, BEP **tidak pernah tercapai**: biaya bonus pengguna gratis lebih besar dari margin pembeli. **Bonus diturunkan ke 15 kredit** (dikonfirmasi tim). Seluruh angka di dokumen ini memakai 15.
-2. **Kecepatan worker (RTF) menentukan segalanya.** Pada RTF 0,6 BEP-nya 27 pelanggan; pada RTF 1,0 jadi 246; pada RTF 1,5 tidak pernah untung. RTF harus diukur di hari ke-2 implementasi, lalu harga disesuaikan.
+1. **Worker jauh lebih cepat dari asumsi.** RTF terukur Standar 0,17 (asumsi awal 0,6), Akurat 0,46, Akurat + pisah pembicara 0,72. Biaya per menit turun dari ±Rp53 ke ±Rp22 dan BEP dari 27 ke 15 pembeli. Harga paket **tidak perlu naik**; justru ada ruang promo.
+2. **Biaya terbesar per job sekarang waktu nyala worker, bukan transkripsi.** Container menyala ±60–70 detik (tarik image ±2 GB lintas region) sebelum memproses. Untuk rekaman 15 menit itu ±Rp6 per menit, lebih mahal dari transkripsi model Cepat. Image lebih kecil atau region yang sama dengan ACR langsung menurunkan biaya ini.
 3. **Paket kecil jangan dibayar lewat Virtual Account.** Biaya VA flat Rp4.000 = 40% dari paket Hemat Rp10.000. Paket Hemat cukup QRIS/e-wallet.
+
+Bonus daftar 15 kredit (turun dari 30, dikonfirmasi tim) tetap dipakai. Dengan biaya per menit yang baru, bonus 30 kredit pun aman (BEP 16–19), tapi 15 sudah cukup untuk mencoba satu rekaman.
 
 ## 2. Asumsi
 
@@ -50,8 +52,9 @@ Dokumen ini menjawab tiga pertanyaan: **berapa biaya melayani 1 menit audio**, *
 |---|---|---|
 | Kurs | Rp16.500 / US$ | |
 | Ukuran worker | 2 vCPU / 4 GiB | ARCHITECTURE §10 |
-| **RTF** (waktu proses ÷ durasi audio) | **0,6** | faster-whisper `small` int8 di 2 vCPU. **Wajib diukur.** |
-| Overhead per job | 30 detik | unduh berkas, muat model, ffmpeg |
+| **RTF** (waktu proses ÷ durasi audio) | **terukur per model**, lihat §3.1 | faster-whisper int8 + sherpa-onnx di 2 vCPU, Azure `eastasia`, 11 Des 2026 |
+| Campuran pemakaian kredit | Standar 60%, Standar + pisah 15%, Cepat 10%, Akurat 10%, Akurat + pisah 5% | asumsi; Standar adalah pilihan bawaan |
+| Overhead per job | 70 detik | **terukur**: deteksi KEDA + nyala container + tarik image; dianggap ditagih semua (konservatif) |
 | Rata-rata durasi rekaman | 15 menit | |
 | Ukuran unggahan | 10 MB per menit, disimpan 7 hari | campuran audio & video |
 | Harga Blob Hot LRS | US$0,02 / GB-bulan | belum dicek di API; dampaknya < Rp1/menit |
@@ -78,22 +81,35 @@ Dokumen ini menjawab tiga pertanyaan: **berapa biaya melayani 1 menit audio**, *
 
 | Komponen | Nilai |
 |---|---|
-| Komputasi worker per menit audio (RTF 0,6 → 36 detik × 2 vCPU / 4 GiB) | Rp50 |
-| Overhead per job (30 detik), dibagi rata ke 15 menit | Rp3 |
+| Komputasi worker per kredit (RTF efektif 0,18 × 60 detik × 2 vCPU / 4 GiB) | Rp15 |
+| Overhead per job (70 detik), dibagi rata ke 15 menit | Rp6 |
 | Storage | Rp1 |
-| **Total** | **±Rp53 / menit** |
-| Biaya bonus per pendaftar (15 kredit × 70%) | Rp574 |
+| **Total** | **±Rp22 / kredit** |
+| Biaya bonus per pendaftar (15 kredit × 70%) | Rp261 |
 
-Sebagai pembanding: Rev mematok US$1,99/menit (±Rp32.800). Biaya kita ±600× lebih murah karena mesin, bukan manusia, yang mentranskripsi.
+Sebagai pembanding: Rev mematok US$1,99/menit (±Rp32.800). Biaya kita ±1.500× lebih murah karena mesin, bukan manusia, yang mentranskripsi.
+
+### 3.1 Biaya komputasi per pilihan model (terukur)
+
+| Pilihan | RTF | Kredit/menit | Biaya worker per menit audio | Biaya per kredit |
+|---|---|---|---|---|
+| Cepat (`base`) | 0,04 | 0,5 | Rp3 | Rp7 |
+| Standar (`small`) | 0,17 | 1 | Rp14 | Rp14 |
+| Akurat (`medium`) | 0,46 | 2 | Rp38 | Rp19 |
+| Cepat + pisah pembicara | 0,24 | 1 | Rp20 | Rp20 |
+| Standar + pisah pembicara | 0,32 | 1,5 | Rp27 | Rp18 |
+| Akurat + pisah pembicara | 0,72 | 2,5 | Rp60 | Rp24 |
+
+Tarif per model sudah seimbang: biaya per kredit Rp7–24, jauh di bawah harga jual Rp120–167 per kredit. Pilihan termahal bagi kita (Akurat + pisah, Rp24/kredit) tetap bermargin >75%. "RTF efektif per kredit" 0,18 adalah rata-rata tertimbang RTF ÷ kredit per menit memakai campuran di §2.2.
 
 ## 4. Unit economics per paket
 
-| Paket | Kredit | Harga | Harga/menit | Biaya bayar | Biaya Azure | **Margin** | Margin % |
+| Paket | Kredit | Harga | Harga/kredit | Biaya bayar | Biaya Azure | **Margin** | Margin % |
 |---|---|---|---|---|---|---|---|
-| Hemat | 60 | Rp10.000 | Rp167 | Rp489 | Rp3.206 | **Rp6.305** | 63% |
-| Reguler | 300 | Rp40.000 | Rp133 | Rp756 | Rp16.031 | **Rp23.213** | 58% |
-| Pro | 1.000 | Rp120.000 | Rp120 | Rp1.468 | Rp53.438 | **Rp65.094** | 54% |
-| **Rata-rata** | 250 | Rp33.000 | | Rp694 | Rp13.359 | **Rp18.947** | 57% |
+| Hemat | 60 | Rp10.000 | Rp167 | Rp489 | Rp1.327 | **Rp8.184** | 82% |
+| Reguler | 300 | Rp40.000 | Rp133 | Rp756 | Rp6.637 | **Rp32.607** | 82% |
+| Pro | 1.000 | Rp120.000 | Rp120 | Rp1.468 | Rp22.124 | **Rp96.408** | 80% |
+| **Rata-rata** | 250 | Rp33.000 | | Rp694 | Rp5.531 | **Rp26.775** | 81% |
 
 "Biaya bayar" = rata-rata tertimbang biaya Midtrans sesuai campuran metode bayar.
 
@@ -116,73 +132,76 @@ BEP = jumlah pelanggan bayar per bulan agar laba ≥ 0.
 
 | Kondisi | Produksi | Mode tubes |
 |---|---|---|
-| Semua pembeli pengguna baru (tiap pembeli menanggung bonus 10 pendaftar) | **27** | **5** |
-| Semua pembeli pelanggan lama (tanpa biaya bonus) | **19** | **5** |
+| Semua pembeli pengguna baru (tiap pembeli menanggung bonus 10 pendaftar) | **15** | **5** |
+| Semua pembeli pelanggan lama (tanpa biaya bonus) | **13** | **5** |
 
 Cara hitung (produksi, pengguna baru):
-- kontribusi per pembeli = margin Rp18.947 − (10 pendaftar × Rp574 bonus) = **Rp13.207**
+- kontribusi per pembeli = margin Rp26.775 − (10 pendaftar × Rp261 bonus) = **Rp24.165**
 - biaya tetap bersih = Rp469.229 − Rp124.740 = **Rp344.489**
-- BEP = 344.489 ÷ 13.207 = 26,1 → **27 pembeli/bulan** (±270 pendaftar/bulan)
+- BEP = 344.489 ÷ 24.165 = 14,3 → **15 pembeli/bulan** (±150 pendaftar/bulan)
+
+BEP sekarang hampir seluruhnya ditentukan biaya tetap (terutama `api` selalu menyala), bukan biaya transkripsi.
 
 ### Sensitivitas: konversi × bonus daftar
 
 | Konversi \ Bonus | 10 kredit | **15 kredit** | 30 kredit |
 |---|---|---|---|
-| 5% | 32 | 47 | **tidak tercapai** |
-| 10% | 23 | **27** | 44 |
-| 20% | 21 | 22 | 26 |
+| 5% | 16 | 16 | 19 |
+| 10% | 14 | **15** | 16 |
+| 20% | 14 | 14 | 14 |
 
-Kesimpulan: bonus 30 kredit hanya aman jika konversi tinggi (≥ 10%). Bonus 15 kredit (±1 rekaman kuliah pendek) tetap cukup untuk mencoba layanan dan jauh lebih aman.
+Dengan RTF terukur, bonus daftar tidak lagi berbahaya; versi v0.1 (RTF 0,6) menunjukkan bonus 30 kredit pada konversi 5% membuat BEP tidak tercapai.
 
-### Sensitivitas: kecepatan worker (RTF)
+### Sensitivitas: kecepatan worker (RTF efektif per kredit)
 
 | RTF | Biaya per menit | BEP |
 |---|---|---|
-| 0,3 | Rp28 | 16 |
-| **0,6** | **Rp53** | **27** |
-| 1,0 | Rp87 | 246 |
-| 1,5 | Rp128 | tidak tercapai |
+| **0,18 (terukur)** | **Rp22** | **15** |
+| 0,3 | Rp32 | 17 |
+| 0,6 (asumsi v0.1) | Rp57 | 30 |
+| 1,0 | Rp90 | tidak tercapai |
 
-Kesimpulan: kalau ternyata RTF ≥ 1 (worker lebih lambat dari durasi audio), harga paket harus naik, atau model diganti `base`, atau worker memakai CPU lebih besar. Karena itu **RTF diukur paling lambat 11 Des**, dan harga paket difinalkan setelahnya.
+Batas aman: selama RTF efektif di bawah ±0,6, harga paket sekarang tetap untung. Rekaman manusia yang lebih berisik atau lebih panjang bisa menggeser RTF, jadi `scripts/rtf_report.py` dijalankan ulang setelah ada data pengguna.
 
 ## 7. Skenario laba per bulan (produksi)
 
 | Pembeli | Pendaftar | Pendapatan | Biaya bayar | Azure variabel | Bonus | Biaya tetap | *Free grant* | **Laba** |
 |---|---|---|---|---|---|---|---|---|
-| 10 | 100 | Rp330.000 | Rp6.937 | Rp133.595 | Rp57.357 | Rp469.229 | −Rp124.740 | **−Rp212.378** |
-| 25 | 250 | Rp825.000 | Rp17.342 | Rp333.987 | Rp143.393 | Rp469.229 | −Rp124.740 | **−Rp14.212** |
-| 50 | 500 | Rp1.650.000 | Rp34.685 | Rp667.975 | Rp286.786 | Rp469.229 | −Rp124.740 | **Rp316.065** |
-| 100 | 1.000 | Rp3.300.000 | Rp69.370 | Rp1.335.950 | Rp573.573 | Rp469.229 | −Rp124.740 | **Rp976.618** |
-| 250 | 2.500 | Rp8.250.000 | Rp173.425 | Rp3.339.875 | Rp1.433.932 | Rp469.229 | −Rp124.740 | **Rp2.958.279** |
-| 500 | 5.000 | Rp16.500.000 | Rp346.850 | Rp6.679.750 | Rp2.867.865 | Rp469.229 | −Rp124.740 | **Rp6.261.046** |
+| 10 | 100 | Rp330.000 | Rp6.937 | Rp55.309 | Rp26.140 | Rp469.229 | −Rp124.740 | **−Rp102.875** |
+| 25 | 250 | Rp825.000 | Rp17.342 | Rp138.273 | Rp65.351 | Rp469.229 | −Rp124.740 | **Rp259.545** |
+| 50 | 500 | Rp1.650.000 | Rp34.685 | Rp276.546 | Rp130.702 | Rp469.229 | −Rp124.740 | **Rp863.579** |
+| 100 | 1.000 | Rp3.300.000 | Rp69.370 | Rp553.091 | Rp261.404 | Rp469.229 | −Rp124.740 | **Rp2.071.646** |
+| 250 | 2.500 | Rp8.250.000 | Rp173.425 | Rp1.382.728 | Rp653.511 | Rp469.229 | −Rp124.740 | **Rp5.695.848** |
+| 500 | 5.000 | Rp16.500.000 | Rp346.850 | Rp2.765.455 | Rp1.307.021 | Rp469.229 | −Rp124.740 | **Rp11.736.185** |
 
-Setelah melewati BEP, laba tumbuh hampir linear, sekitar **Rp13 ribu per pembeli tambahan**. Biaya tetap sangat kecil karena worker scale ke 0. Inilah keuntungan arsitektur *pay-per-use*: biaya terbesar ikut naik-turun bersama pendapatan.
+Setelah melewati BEP, laba tumbuh hampir linear, sekitar **Rp24 ribu per pembeli tambahan**. Biaya tetap sangat kecil karena worker scale ke 0. Inilah keuntungan arsitektur *pay-per-use*: biaya terbesar ikut naik-turun bersama pendapatan.
 
 ## 8. Kebutuhan resource
 
-| Pembeli/bulan | Menit audio/bulan | Jam kerja worker | Worker paralel saat jam sibuk | Cukup dengan maks. 5? |
+| Pembeli/bulan | Menit audio/bulan | Jam kerja worker | Worker paralel saat jam sibuk | Cukup dengan maks. 4? |
 |---|---|---|---|---|
-| 10 | 3.550 | 37 | 1 | ya |
-| 50 | 17.750 | 187 | 1 | ya |
-| 100 | 35.500 | 375 | 2 | ya |
-| 250 | 88.750 | 937 | 4 | ya |
-| 500 | 177.500 | 1.874 | 8 | **tidak** → naikkan maks. ke 10 (butuh kuota 20 vCPU) |
+| 10 | 3.550 | 15 | 1 | ya |
+| 50 | 17.750 | 76 | 1 | ya |
+| 100 | 35.500 | 152 | 1 | ya |
+| 250 | 88.750 | 380 | 2 | ya |
+| 500 | 177.500 | 760 | 3 | ya |
 
-Satu worker (2 vCPU, RTF 0,6) memproses ±100 menit audio per jam. Sampai ±250 pembeli/bulan, arsitektur sekarang (maks. 5 worker) sudah cukup. Di atas itu cukup menaikkan angka maks. di aturan KEDA dan kuota vCPU; tidak perlu mengubah arsitektur.
+Satu worker (2 vCPU, RTF efektif 0,18) memproses ±5 jam audio per jam. Batas 4 worker (kuota 10 vCPU Azure for Students) cukup sampai ±500 pembeli/bulan. Yang membatasi saat lonjakan justru **waktu tunggu**, bukan kapasitas: tiap worker baru butuh ±1 menit untuk menyala (lihat uji beban di ARCHITECTURE §12).
 
 ## 9. Rekomendasi untuk keputusan
 
 | Item | Usulan awal | Rekomendasi setelah dihitung | Alasan |
 |---|---|---|---|
 | Bonus daftar | 30 kredit | **15 kredit** ✅ dikonfirmasi | 30 kredit membuat BEP tidak tercapai jika konversi 5% |
-| Harga paket | Hemat Rp10rb / Reguler Rp40rb / Pro Rp120rb | **Tetap**, finalkan setelah RTF diukur | Margin 54–63% pada RTF 0,6 |
+| Harga paket | Hemat Rp10rb / Reguler Rp40rb / Pro Rp120rb | **Tetap** ✅ RTF sudah diukur | Margin 80–82% pada RTF terukur |
+| Tarif per model | Cepat 0,5 / Standar 1 / Akurat 2 kredit per menit, pisah pembicara +0,5 | **Tetap** | Biaya per kredit Rp7–24 di semua pilihan (§3.1) |
 | Metode bayar | — | **QRIS + e-wallet** untuk semua paket; **VA hanya Reguler & Pro** | Biaya VA flat Rp4.000 terlalu besar untuk paket Rp10rb |
 | Pembayaran | Simulasi | **Midtrans Snap mode sandbox** | Disetujui tim; detail di ARCHITECTURE §4.13 |
-| `api` saat tubes | — | **scale ke 0** (min 1 hanya saat demo) | Biaya tetap turun dari ±Rp470rb ke ±Rp130rb |
+| `api` saat tubes | — | **scale ke 0** (min 1 hanya saat demo; sekarang min 1, kembalikan setelah presentasi) | Biaya tetap turun dari ±Rp470rb ke ±Rp130rb |
 
 ## 10. Batasan analisis
 
-- RTF, konversi, campuran paket, dan pemakaian bonus adalah **asumsi**. Ganti dengan angka nyata setelah uji coba.
-- Harga Azure memakai region Southeast Asia dan bisa berubah. Cek ulang dengan Azure Pricing Calculator.
+- RTF diukur dari satu rekaman 3 menit per pilihan (TTS, 2 pembicara). Konversi, campuran paket, campuran model, dan pemakaian bonus masih **asumsi**. Ganti dengan angka nyata setelah uji coba.
+- Harga Azure memakai region Southeast Asia, sedangkan worker sebenarnya di East Asia; harga per region bisa berbeda. Cek ulang dengan Azure Pricing Calculator.
 - Tenaga tim, pemasaran, dan pajak tidak dihitung, sehingga ini analisis **kontribusi operasional**, bukan laba bersih usaha.
 - Kredit yang dibeli tapi tidak terpakai tidak dihitung sebagai keuntungan (konservatif).

@@ -110,7 +110,7 @@ Detail alur dan sketsa tiap halaman ada di [USERFLOW.md](USERFLOW.md).
 
 Kenapa per menit, bukan per berkas atau per MB: biaya komputasi sebanding dengan panjang audio. Video 500 MB bisa saja hanya 5 menit audio. Tarif per menit juga dipakai layanan komersial (Rev), sehingga mudah dibandingkan.
 
-### 7.3 Paket **[usulan, difinalkan setelah RTF diukur]**
+### 7.3 Paket **[final, RTF diukur 11 Des 2026]**
 
 | Paket | Kredit | Harga |
 |---|---|---|
@@ -121,7 +121,7 @@ Kenapa per menit, bukan per berkas atau per MB: biaya komputasi sebanding dengan
 
 Pembelian memakai **Midtrans Snap mode sandbox** (QRIS, GoPay, VA; tanpa uang sungguhan). Paket Hemat hanya QRIS/e-wallet karena biaya VA flat Rp4.000. Detail di [ARCHITECTURE §4.13](ARCHITECTURE.md#413-pembayaran-midtrans-snap-mode-sandbox).
 
-Dengan harga ini, biaya Azure ±Rp53 per menit audio, margin per paket 54–63%, dan **BEP ±27 pelanggan bayar per bulan**. Perhitungan lengkap di [BUSINESS.md](BUSINESS.md).
+Dengan harga ini dan RTF terukur, biaya Azure ±Rp22 per kredit, margin per paket 80–82%, dan **BEP ±15 pelanggan bayar per bulan**. Perhitungan lengkap di [BUSINESS.md](BUSINESS.md).
 
 ### 7.4 Tarif per model
 
@@ -134,7 +134,7 @@ Biaya satu rekaman = `ceil(menit × tarif)`, minimal 1. Tarif diatur di `shared/
 | Akurat | `medium` | 2 kredit/menit | 25 kredit |
 | + Pisahkan pembicara | sherpa-onnx (pyannote 3.0 + 3D-Speaker) | +0,5 kredit/menit | Standar: 19 kredit |
 
-Tarif mengikuti beban komputasi: `medium` ±3× lebih lambat dari `small` di CPU, dan pemisahan pembicara menambah satu tahap proses. Angka final disesuaikan setelah RTF diukur (§10).
+Tarif mengikuti beban komputasi. RTF terukur di Azure (2 vCPU): Cepat 0,04, Standar 0,17, Akurat 0,46; pisah pembicara menambah ±0,15–0,25. Biaya per kredit Rp7–24 di semua pilihan, jadi tarif ini **final** ([BUSINESS §3.1](BUSINESS.md#31-biaya-komputasi-per-pilihan-model-terukur)).
 
 Label pembicara berupa nomor urut kemunculan, bukan nama orang. Ucapan yang tumpang tindih atau suara yang sangat mirip bisa salah label; ini dicatat sebagai batasan di laporan.
 
@@ -163,6 +163,15 @@ Label pembicara berupa nomor urut kemunculan, bukan nama orang. Ucapan yang tump
 2. **Kecepatan:** *real-time factor* = waktu proses ÷ durasi rekaman.
 3. **Elastisitas:** grafik jumlah pesan antrean vs jumlah eksekusi worker saat uji 20 job.
 4. **Biaya & bisnis:** biaya Azure per menit audio (Cost Management) vs harga per kredit vs tarif Rev (US$1,99/menit); BEP dan laba dihitung ulang dengan RTF nyata ([BUSINESS.md](BUSINESS.md)).
+
+**Hasil (11 Des 2026):**
+
+| Ukuran | Hasil | Data |
+|---|---|---|
+| WER (rekaman TTS; batas bawah) | Kuliah ID: Cepat 9,3% · Standar 3,1% · Akurat 1,6%. Kuliah ID berisik (SNR ±5 dB): 22,5% · 6,2% · 3,1%. Rapat EN: 0% · 0% · 1,0% | [wer-2026-12-11.md](data/wer-2026-12-11.md), `scripts/wer.py` |
+| RTF di Azure | Cepat 0,04 · Standar 0,17 · Akurat 0,46; + pisah pembicara 0,24 · 0,32 · 0,72 | [rtf-2026-12-11.md](data/rtf-2026-12-11.md) |
+| Elastisitas | lihat ARCHITECTURE §12 | `scripts/elasticity.py` |
+| Biaya & BEP | ±Rp22 per kredit, margin 80–82%, BEP 15 pembeli/bulan | [BUSINESS.md](BUSINESS.md) |
 
 ## 11. Jadwal **[usulan]**
 

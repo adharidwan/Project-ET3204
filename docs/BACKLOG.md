@@ -1,6 +1,6 @@
 # Backlog — TranscribeFlow
 
-> Per **11 Des 2026** (diperbarui setelah PR #1 di-merge ke `main` dan aplikasi live di Azure). Sumber: [PRD §6 & §11](PRD.md#6-fitur), [ARCHITECTURE](ARCHITECTURE.md).
+> Per **11 Des 2026** (diperbarui setelah pengukuran RTF, WER, uji beban, dan uji E2E). Sumber: [PRD §6 & §11](PRD.md#6-fitur), [ARCHITECTURE](ARCHITECTURE.md).
 >
 > Peran mengikuti PRD §11: **A** = infra Azure + worker, **B** = api, **C** = web + uji & laporan. Kolom *Hari* = target dari jadwal PRD.
 > Status: ✅ selesai dan diuji · 🟡 kode ada, belum diuji sungguhan · ⬜ belum.
@@ -11,21 +11,24 @@
 
 Sudah jalan di Azure: web + api (min 1 replika), antrean → KEDA → worker (Container Apps Job, maks. 4) → transkrip dengan pisah pembicara. Dua rekaman contoh selesai di Azure (Cepat RTF 0,05; Standar + pisah pembicara RTF 0,31). Sudah jalan di lokal: semua alur termasuk beli paket mode simulasi dan model Akurat.
 
-**Yang belum:**
+Bahan laporan sudah ada: RTF semua model di Azure, WER, grafik elastisitas 16 job, BUSINESS.md dengan angka nyata, dan video uji E2E alur pengguna (13/13 lulus di stack lokal). Budget alert US$20/bulan aktif.
 
-1. **Uji lewat UI di Azure**: masuk, unggah, unduh (BL-30).
-2. **Midtrans sandbox**: butuh akun dan kunci (BL-16..19, BL-23).
-3. **Bahan laporan**: RTF lengkap, WER, grafik elastisitas, BUSINESS.md (BL-28, BL-31..33).
-4. **Kendali biaya**: budget alert, kembalikan API ke min 0 setelah demo (BL-27, BL-44).
+**Yang belum (butuh kamu):**
+
+1. **Uji lewat UI di Azure**: masuk akun demo, unggah, unduh (BL-30). Claude tidak memasukkan kata sandi di URL produksi.
+2. **Midtrans sandbox**: daftar akun dan isi kunci (BL-16..19, BL-23).
+3. **Rekaman manusia sungguhan** untuk WER dan pisah pembicara Bahasa Indonesia (BL-31b, BL-39).
+4. **Setelah presentasi**: API kembali ke min 0 (BL-44), hapus resource setelah dinilai (BL-46).
+
+**Perbaikan yang disarankan dari uji beban:** worker memproses beberapa pesan per eksekusi (BL-48) dan image lebih kecil / satu region dengan ACR (BL-49).
 
 ## Urutan kerja yang tersisa
 
 ```
-BL-30 uji UI di Azure ─▶ BL-29 loadtest ke Azure ─▶ BL-32 grafik elastisitas
+BL-30 uji UI di Azure (kamu) ─▶ tangkapan layar untuk laporan
 BL-16 akun Midtrans ─▶ BL-19 pasang URL notifikasi ─▶ BL-30 bayar sandbox
-BL-28 ukur RTF (Akurat di Azure) ─▶ finalkan tarif & paket ─▶ BL-33 BUSINESS.md
-BL-31 rekaman uji + WER, BL-39 pisah pembicara Bahasa Indonesia (paralel kapan saja)
-BL-27 budget alert (sekarang, sebelum uji beban)
+BL-48 worker ambil beberapa pesan ─▶ deploy ─▶ ulangi uji beban, bandingkan grafik
+BL-31b, BL-39 rekaman manusia (paralel kapan saja)
 ```
 
 ## 1. Fondasi repo & lingkungan lokal
@@ -63,7 +66,9 @@ BL-27 budget alert (sekarang, sebelum uji beban)
 | BL-13 | Potong kredit sebelum transkripsi; saldo kurang → `INSUFFICIENT_CREDIT` | A | Jum 12 | ✅ |
 | BL-14 | `ffmpeg` → WAV 16 kHz → faster-whisper → `segments.json` → `completed`; catat `rtf` per job | A | Kam 11 | ✅ |
 | BL-15 | `dequeue_count` > 3 → `PROCESSING_FAILED` + refund; error lain dicoba ulang 30 detik kemudian; Dockerfile dengan model di-bake | A | Jum 12 | 🟡 (jalur refund belum pernah terpicu sungguhan) |
-| BL-43 | Waktu mulai worker pertama: tiap eksekusi Job menarik image ±2 GB lintas region (ACR Jakarta → Container Apps Hong Kong). Uji awal ±1,5 menit sampai selesai untuk rekaman 45 detik. Ukur dengan rekaman panjang; kalau mengganggu, perkecil image (tanpa `medium`) | A | — | ⬜ |
+| BL-43 | Ukur waktu nyala worker: ±60–70 detik per eksekusi (deteksi KEDA + nyala container + tarik image ±2 GB lintas region), satu eksekusi ±95 detik untuk rekaman 3 menit; terlama 3 menit 17 detik | A | — | ✅ (ARCHITECTURE §12.1) |
+| BL-48 | Worker memproses pesan berikutnya selama antrean belum kosong sebelum keluar (mis. `WORKER_MODE=drain`, batas waktu idle 30 detik), supaya satu kali nyala melayani beberapa job | A | — | ⬜ (disarankan) |
+| BL-49 | Kurangi waktu tarik image: pisahkan model `medium` dari image, atau pindahkan ACR ke region yang sama dengan Container Apps | A | — | ⬜ (disarankan) |
 
 ## 5. Pilihan model & pisah pembicara
 
@@ -104,7 +109,7 @@ BL-27 budget alert (sekarang, sebelum uji beban)
 | BL-25 | `infra/provision.sh`: resource group, Storage (container, antrean, tabel, lifecycle 7 hari), ACR, Container Apps env (`WorkloadProfiles`) + Log Analytics | A | Rab 10 | ✅ |
 | BL-26 | `infra/deploy.sh`: build & push image dengan Docker lokal (ACR Tasks ditolak langganan); `api` (HTTP, max 2, secret, `COOKIE_SECURE=true`); `worker` sebagai Container Apps Job + KEDA `azure-queue` (maks. 4, `WORKER_MODE=once`, timeout 90 menit) | A | Sab 13 | ✅ |
 | BL-41 | Akun demo + 2 rekaman contoh di storage Azure lewat `SEED_DEMO=1` | A | Sab 13 | ✅ |
-| BL-27 | Budget alert di Cost Management (mis. US$20/bulan, kirim ke email tim) | A | Min 14 | ⬜ |
+| BL-27 | Budget alert US$20/bulan untuk resource group, notifikasi 50%/80% aktual dan 100% prakiraan ke pemegang role Owner; dibuat ulang oleh `provision.sh` (`BUDGET_USD`) | A | Min 14 | ✅ |
 | BL-44 | API sekarang min 1 replika (diset manual dengan `az containerapp update --min-replicas 1`) supaya demo tidak kena cold start. Setelah presentasi kembalikan ke 0: `az containerapp update -n tf-api -g rg-transcribeflow --min-replicas 0`. `deploy.sh` saat membuat ulang memakai `API_MIN_REPLICAS` (bawaan 0) | A | Min 14 | ⬜ |
 | BL-45 | Pindahkan Container Apps kembali ke `indonesiacentral` kalau region itu sudah menerima environment `WorkloadProfiles` lagi (sekarang `ManagedEnvironmentCapacityError`) | A | — | ⬜ (Could) |
 | BL-46 | Bersihkan setelah tubes dinilai: `bash infra/destroy.sh` (hapus seluruh resource group) | A | — | ⬜ |
@@ -117,12 +122,14 @@ Catatan:
 
 | ID | Item | Peran | Hari | Status |
 |---|---|---|---|---|
-| BL-28 | Ukur RTF tiap model termasuk Akurat di Azure (kolom `rtf` di tabel `jobs`), finalkan tarif & paket di PRD/ARCHITECTURE/BUSINESS dan web. Rekap: `scripts/rtf_report.py` | A, C | Kam 11 | 🟡 (baru Cepat dan Standar + pisah, masing-masing 1 rekaman) |
-| BL-29 | `scripts/grant_credits.py` dan `scripts/loadtest.py` | A | Sab 13 | 🟡 (loadtest belum dijalankan ke Azure) |
-| BL-30 | Uji alur penuh di Azure lewat UI: masuk akun demo, unggah, polling, unduh `.srt`, hapus; lalu bayar sandbox setelah BL-16 | C | Sab 13 | 🟡 (antrean → KEDA → worker → hasil sudah jalan) |
-| BL-31 | 3 rekaman uji (kuliah ID, berisik, EN) + transkrip manual → hitung WER | C | Sab 13–Min 14 | ⬜ |
-| BL-32 | Grafik elastisitas (antrean vs eksekusi worker) dari uji beban + screenshot Portal | A, C | Min 14 | ⬜ |
-| BL-33 | Perbarui BUSINESS.md dengan biaya per menit dan RTF nyata, termasuk tarif per model dan biaya tetap (ACR Basic, API min 1 replika) | C | Min 14 | ⬜ |
+| BL-28 | Ukur RTF tiap model di Azure: Cepat 0,04 · Standar 0,17 · Akurat 0,46; + pisah 0,24 · 0,32 · 0,72. Tarif & paket final di PRD/ARCHITECTURE/BUSINESS | A, C | Kam 11 | ✅ ([data](data/rtf-2026-12-11.md)) |
+| BL-29 | Uji beban ke Azure: `scripts/elasticity.py` (job langsung ke storage + antrean, catat worker lewat Azure CLI). 16 job, 4 worker paralel, selesai 639 detik, 0 gagal | A | Sab 13 | ✅ |
+| BL-30 | Uji alur penuh di Azure lewat UI: masuk akun demo, unggah, polling, unduh `.srt`, hapus; lalu bayar sandbox setelah BL-16 | C | Sab 13 | 🟡 (alur yang sama lulus 13/13 di stack lokal, BL-50; di Azure perlu dicoba manual) |
+| BL-50 | Uji E2E alur pengguna dengan Playwright + video: `scripts/e2e/userflow.mjs` (USERFLOW §2 daftar → unggah → pisah pembicara → unduh `.srt`, §3 beli paket simulasi, §5 format salah, sandi salah, email ganda) | C | — | ✅ (13/13 lulus di `docker compose`) |
+| BL-31 | 3 rekaman uji (kuliah ID, berisik, EN) + naskah asli → WER: kuliah ID 9,3/3,1/1,6%, berisik 22,5/6,2/3,1%, EN 0/0/1,0% (Cepat/Standar/Akurat). `scripts/wer.py` | C | Sab 13–Min 14 | ✅ ([data](data/wer-2026-12-11.md); rekaman TTS) |
+| BL-31b | Ulangi WER dengan rekaman suara manusia (kuliah sungguhan) + transkrip manual | C | — | ⬜ |
+| BL-32 | Grafik elastisitas (antrean vs eksekusi worker) dari uji beban + screenshot Portal | A, C | Min 14 | ✅ (grafik di ARCHITECTURE §12.1; screenshot Portal belum) |
+| BL-33 | BUSINESS.md v0.2: RTF dan overhead terukur, biaya per model, ±Rp22/kredit, margin 80–82%, BEP 15 pembeli/bulan (`scripts/business_model.py`) | C | Min 14 | ✅ |
 | BL-47 | CI GitHub Actions: `pytest` dengan Azurite + `tsc` + `vite build` di setiap PR (repo belum punya CI) | B | — | ⬜ (Could) |
 
 ## Kalau waktu mepet

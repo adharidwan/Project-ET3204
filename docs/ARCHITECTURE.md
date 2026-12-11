@@ -234,7 +234,7 @@ Lihat §5 untuk aturannya. Alternatif yang dipertimbangkan:
 
 Kenapa berbasis durasi: biaya komputasi worker sebanding dengan panjang audio, bukan jumlah berkas atau ukuran berkas (video 500 MB bisa saja hanya 5 menit audio). Ini juga cara layanan transkripsi komersial menghitung harga (Rev: per menit), sehingga mudah dibandingkan di laporan.
 
-### 5.2 Paket **[usulan, difinalkan setelah RTF diukur]**
+### 5.2 Paket **[final, RTF diukur 11 Des 2026]**
 
 | Paket | Kredit | Harga | Per menit |
 |---|---|---|---|
@@ -472,10 +472,33 @@ Kuota Container Apps langganan Azure for Students di `eastasia` 10 vCPU. 4 worke
 - Grafik di Azure Portal: jumlah pesan antrean (metrik Storage Queue) dan jumlah eksekusi worker (metrik Container Apps Jobs).
 - **Skenario demo:**
   1. antrean kosong, 0 worker;
-  2. `scripts/loadtest.py` membuat akun uji, menambah kredit langsung lewat skrip admin `scripts/grant_credits.py` (tanpa Midtrans), lalu mengirim 20 job sekaligus (rekaman sampel 2–5 menit);
-  3. eksekusi worker naik sampai 5, antrean berkurang;
+  2. `scripts/elasticity.py` membuat akun uji (hanya baris saldo, tanpa login), memasukkan N job sekaligus langsung ke Blob + antrean, lalu tiap 10 detik mencatat job menunggu/diproses/selesai dan eksekusi worker (Azure CLI) ke CSV + grafik. `scripts/loadtest.py` melakukan hal serupa lewat api publik (untuk stack lokal);
+  3. eksekusi worker naik sampai batas (4), antrean berkurang;
   4. antrean habis, worker kembali 0; saldo akun uji berkurang sesuai total menit;
   5. tangkapan layar grafik, riwayat kredit, dan waktu rata-rata per job untuk laporan.
+
+### 12.1 Hasil uji beban (11 Des 2026)
+
+16 job Standar (rekaman 3 menit) dimasukkan sekaligus. Data: [`docs/data/elastisitas-beban-20261211-1401.csv`](data/elastisitas-beban-20261211-1401.csv).
+
+![Grafik elastisitas](img/elastisitas-beban-20261211-1401.png)
+
+| Ukuran | Hasil |
+|---|---|
+| Worker paralel maksimum | **4** (batas `MAX_WORKERS`), tercapai <15 detik setelah job masuk |
+| Eksekusi worker | 16 (satu per job), masing-masing ±95 detik |
+| Semua job selesai | 639 detik (±10,7 menit) untuk 47,5 menit audio |
+| RTF median | 0,16 |
+| Tunggu median (antre + nyala worker) | 247 detik |
+| Total median per job | 278 detik |
+| Gagal | 0 |
+
+**Temuan:**
+1. **Elastisitas bekerja:** KEDA langsung menyalakan 4 eksekusi, menggantinya begitu satu selesai, dan berhenti setelah antrean habis. Tidak ada job hilang atau dobel.
+2. **Waktu nyala mendominasi.** Dari ±95 detik per eksekusi, hanya ±30 detik untuk transkripsi; sisanya deteksi KEDA (polling 10 detik), menyalakan container, dan menarik image ±2 GB dari ACR di Jakarta ke Container Apps di Hong Kong. Karena itu grafik "diproses" sering hanya 1–2 walau 4 worker berjalan.
+3. **Ekor panjang:** eksekusi terakhir butuh 3 menit 17 detik (biasanya ±95 detik), kemungkinan mendapat node yang belum punya cache image.
+
+**Perbaikan yang disarankan** (BACKLOG BL-48, BL-49): worker mengambil pesan berikutnya selama antrean belum kosong sebelum keluar (satu kali nyala untuk beberapa job), dan memperkecil image (model `medium` diunduh terpisah atau dihapus) atau memindahkan ACR ke region yang sama.
 
 ## 13. Struktur repo & lingkungan lokal
 
@@ -528,4 +551,4 @@ Pasang **budget alert** (mis. US$20) di Azure Cost Management. Angka di atas per
 | Bisnis | Ada landing page dan sistem kredit berbasis durasi rekaman. |
 | Pembayaran | Midtrans (sandbox). |
 | Bonus daftar | 15 kredit (turun dari 30 setelah hitungan BEP). |
-| Paket | Masih usulan: Rp10rb/40rb/120rb, difinalkan setelah RTF diukur. |
+| Paket | Final: Rp10rb/40rb/120rb (RTF terukur 11 Des, margin 80–82%). |
