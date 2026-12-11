@@ -9,7 +9,7 @@ const STATS = [
 ];
 
 const RECENT: { file: string; status: JobStatus }[] = [
-  { file: "kuliah-komputasi-awan.m4a", status: "completed" },
+  { file: "kuliah-komputasi-awan.mp3", status: "completed" },
   { file: "rapat-mingguan.mp4", status: "processing" },
   { file: "wawancara-narasumber.wav", status: "queued" },
 ];
