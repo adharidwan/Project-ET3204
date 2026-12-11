@@ -31,6 +31,9 @@ QUEUE="${QUEUE:-transcribe-jobs}"
 # Kuota Azure for Students: 10 vCPU per region. 4 worker x 2 vCPU + API (maks. 2 x 0,5) = 9.
 MAX_WORKERS="${MAX_WORKERS:-4}"
 WORKER_CPU="${WORKER_CPU:-2}"
+
+# batas biaya bulanan resource group; kredit Azure for Students US$100 per tahun
+BUDGET_USD="${BUDGET_USD:-20}"
 WORKER_MEMORY="${WORKER_MEMORY:-4Gi}"
 # model yang di-bake ke image worker; tanpa medium image ±1 GB lebih kecil
 WHISPER_MODELS="${WHISPER_MODELS:-base small medium}"

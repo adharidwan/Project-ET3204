@@ -48,6 +48,19 @@ if ! az containerapp env show -n "$ENV_NAME" -g "$RG" -o none 2>/dev/null; then
     --logs-workspace-id "$LAW_ID" --logs-workspace-key "$LAW_KEY" -o none
 fi
 
+echo "== budget alert US\$$BUDGET_USD/bulan untuk $RG (email ke pemegang role Owner)"
+BUDGET_START="$(date -u +%Y-%m-01)"
+BUDGET_END="$(( $(date -u +%Y) + 1 ))-$(date -u +%m)-01"
+az rest --method put -o none \
+  --url "https://management.azure.com/subscriptions/$SUB_ID/resourceGroups/$RG/providers/Microsoft.Consumption/budgets/tf-budget-bulanan?api-version=2023-05-01" \
+  --body "{\"properties\":{\"category\":\"Cost\",\"amount\":$BUDGET_USD,\"timeGrain\":\"Monthly\",
+    \"timePeriod\":{\"startDate\":\"${BUDGET_START}T00:00:00Z\",\"endDate\":\"${BUDGET_END}T00:00:00Z\"},
+    \"notifications\":{
+      \"aktual50\":{\"enabled\":true,\"operator\":\"GreaterThanOrEqualTo\",\"threshold\":50,\"thresholdType\":\"Actual\",\"contactRoles\":[\"Owner\"]},
+      \"aktual80\":{\"enabled\":true,\"operator\":\"GreaterThanOrEqualTo\",\"threshold\":80,\"thresholdType\":\"Actual\",\"contactRoles\":[\"Owner\"]},
+      \"prakiraan100\":{\"enabled\":true,\"operator\":\"GreaterThanOrEqualTo\",\"threshold\":100,\"thresholdType\":\"Forecasted\",\"contactRoles\":[\"Owner\"]}}}}" \
+  || echo "(budget gagal dibuat; buat manual di Cost Management)"
+
 echo "== kuota Container Apps di $ENV_LOCATION"
 az rest --method get \
   --url "https://management.azure.com/subscriptions/$SUB_ID/providers/Microsoft.App/locations/$ENV_LOCATION/usages?api-version=2024-03-01" \
