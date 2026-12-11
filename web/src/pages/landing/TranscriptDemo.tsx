@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { usePrefersReducedMotion } from "../../lib/hooks";
 import { clock, toSrt, toTxt } from "../../lib/format";
-import { DEMO_LENGTH, DEMO_PEAKS, DEMO_SEGMENTS } from "./demoKuliah";
+import { DEMO_AUDIO, DEMO_LENGTH, DEMO_PEAKS, DEMO_SEGMENTS } from "./demoAudio";
 
-const SRC = "/demo/kuliah-komputasi-awan.mp3";
 const PLAIN = DEMO_SEGMENTS.map(([s, e, t]) => [s, e, t] as const);
 
 /*
@@ -183,7 +182,7 @@ export function TranscriptDemo() {
     <div className="demo" ref={root}>
       <audio
         ref={audio}
-        src={SRC}
+        src={DEMO_AUDIO.src}
         preload="auto"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
@@ -201,7 +200,7 @@ export function TranscriptDemo() {
             </svg>
           </button>
           <div className="demo-file">
-            <strong>kuliah-komputasi-awan.mp3</strong>
+            <strong>{DEMO_AUDIO.file}</strong>
             <span className="num">
               {mmss(pos)} / {mmss(DEMO_LENGTH)}
             </span>
@@ -273,7 +272,11 @@ export function TranscriptDemo() {
           <pre className="code-out">{toTxt(PLAIN)}</pre>
         </div>
         <p className="hint after">
-          Hasil asli TranscribeFlow (model Akurat) dari rekaman contoh bersuara sintetis.
+          Hasil asli TranscribeFlow (model Akurat), tanpa disunting. Rekaman: {DEMO_AUDIO.credit},{" "}
+          <a className="link" href={DEMO_AUDIO.source} target="_blank" rel="noreferrer">
+            Wikimedia Commons
+          </a>
+          , {DEMO_AUDIO.license}, dipotong.
         </p>
       </div>
     </div>

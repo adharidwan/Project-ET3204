@@ -3,13 +3,13 @@ import type { JobStatus } from "../../lib/types";
 import { TranscriptDemo } from "./TranscriptDemo";
 
 const STATS = [
-  { value: "12:30", label: "Durasi rekaman" },
-  { value: "13", label: "Kredit terpakai" },
-  { value: "±8 mnt", label: "Lama proses" },
+  { value: "0:57", label: "Durasi rekaman" },
+  { value: "2", label: "Kredit terpakai" },
+  { value: "±2 mnt", label: "Lama proses" },
 ];
 
 const RECENT: { file: string; status: JobStatus }[] = [
-  { file: "kuliah-komputasi-awan.mp3", status: "completed" },
+  { file: "tata-surya.mp3", status: "completed" },
   { file: "rapat-mingguan.mp4", status: "processing" },
   { file: "wawancara-narasumber.wav", status: "queued" },
 ];
@@ -24,7 +24,7 @@ export function AppMock() {
           <i />
           <i />
         </span>
-        <span className="mock-url">transcribeflow.id/job/kuliah-komputasi-awan</span>
+        <span className="mock-url">transcribeflow.id/job/tata-surya</span>
       </div>
 
       <div className="mock-body">
