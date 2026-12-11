@@ -212,7 +212,9 @@ Lihat §5 untuk aturannya. Alternatif yang dipertimbangkan:
 | Kuota per bulan (mis. 60 menit/bulan) tanpa kredit | Paling sederhana | Tidak ada cerita top-up / bisnis | ❌ |
 
 ### 4.15 Deploy: **skrip Azure CLI**
-- **Kenapa:** semua resource dibuat dengan `infra/provision.sh` dan di-deploy dengan `infra/deploy.sh` (`az acr build` + `az containerapp update`). Bisa diulang dan terdokumentasi, tanpa harus belajar Bicep/Terraform dulu.
+- **Kenapa:** semua resource dibuat dengan `infra/provision.sh` dan di-deploy dengan `infra/deploy.sh` (`docker build` + `docker push` ke ACR, lalu `az containerapp create/update`). Bisa diulang dan terdokumentasi, tanpa harus belajar Bicep/Terraform dulu.
+- **Region:** Storage dan ACR di `indonesiacentral` (data tetap di Indonesia); Container Apps (`api` + `worker`) di `eastasia`. Langganan Azure for Students tim hanya mengizinkan `japanwest`, `eastasia`, `indonesiacentral`, `indiasouthcentral`, `centralindia`. Per Des 2026 `indonesiacentral` menolak environment Container Apps baru selain mode Express (`ManagedEnvironmentCapacityError`), padahal mode Express tidak mendukung Jobs. Akibatnya worker menarik image dan rekaman lintas region (Hong Kong ↔ Jakarta); untuk skala tubes biayanya kecil.
+- **Build di mesin lokal:** langganan Azure for Students menolak ACR Tasks (`az acr build` → `TasksOperationsNotAllowed`), jadi image dibangun dengan Docker di laptop lalu di-push. Image worker ±2 GB karena model ikut dibakar.
 - **Alternatif:** klik manual di Portal (tidak bisa diulang), Bicep/Terraform + GitHub Actions (lebih "benar", tapi menambah waktu). Pengembangan lanjutan.
 
 ## 5. Sistem kredit
@@ -449,9 +451,9 @@ Semua `/api/*` selain `auth/*` wajib login (cookie sesi). Job milik pengguna lai
 | Service | Pemicu | Aturan **[usulan]** | Ukuran |
 |---|---|---|---|
 | `api` | HTTP | min 0 (min 1 saat demo), max 2 | 0,5 vCPU / 1 GiB |
-| `worker` | Panjang antrean `transcribe-jobs` (scaler KEDA `azure-queue`) | 1 eksekusi per pesan, maks. 5 paralel, cek antrean tiap 10 detik | 2 vCPU / 4 GiB |
+| `worker` | Panjang antrean `transcribe-jobs` (scaler KEDA `azure-queue`) | 1 eksekusi per pesan, maks. 4 paralel, cek antrean tiap 10 detik | 2 vCPU / 4 GiB |
 
-Maks. 5 × 2 vCPU = 10 vCPU. Cek kuota vCPU Container Apps di langganan Azure for Students sebelum menaikkan angka ini.
+Kuota Container Apps langganan Azure for Students di `eastasia` 10 vCPU. 4 worker × 2 vCPU + `api` maks. 2 × 0,5 vCPU = 9 vCPU. Naikkan `MAX_WORKERS` hanya kalau kuotanya ditambah.
 
 ## 11. Keamanan (cukup untuk tubes)
 

@@ -57,6 +57,19 @@ Web dev di http://localhost:5173 (panggilan `/api` diteruskan ke port 8000). But
 
 Butuh Azurite berjalan. Tes memakai tabel dan antrean dengan nama acak, jadi tidak mengganggu data lokal.
 
+## Deploy ke Azure
+
+Butuh Azure CLI yang sudah `az login`, Git Bash, dan Docker Desktop menyala (image dibangun di laptop karena langganan Azure for Students menolak `az acr build`).
+
+```bash
+bash infra/provision.sh              # sekali: resource group, storage, ACR, Container Apps env
+SEED_DEMO=1 bash infra/deploy.sh     # build + push image, buat/perbarui api dan worker, akun demo
+SKIP_WORKER_BUILD=1 bash infra/deploy.sh   # hanya perbarui api (image worker ±2 GB)
+bash infra/destroy.sh                # hapus semuanya
+```
+
+Storage dan ACR di `indonesiacentral`, Container Apps di `eastasia` (`indonesiacentral` sedang menolak environment baru yang mendukung Jobs). Ganti lewat `LOCATION=...` dan `ENV_LOCATION=...`. Ringkasan kecepatan proses per model: `python scripts/rtf_report.py` (pakai `STORAGE_CONNECTION_STRING` untuk data di Azure).
+
 ## Tarif
 
 | Pilihan | Model | Kredit per menit |

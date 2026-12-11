@@ -84,17 +84,17 @@ BL-31 rekaman uji + WER (bisa paralel kapan saja)
 | BL-23 | Halaman kredit: popup Snap bila mode Midtrans, simulasi bila tidak | C | Jum 12 | 🟡 (simulasi ✅) |
 | BL-34 | Putuskan: ilustrasi isometrik di halaman aplikasi dikurangi atau dibiarkan | C | — | ⬜ |
 | BL-35 | Harga di landing dibaca dari `GET /api/config`, bukan ditulis tetap | C | — | ⬜ (Could) |
-| BL-40 | Landing & bagian harga menyebut pilihan model dan pisah pembicara | C | — | ⬜ |
+| BL-40 | Landing & bagian harga menyebut pilihan model dan pisah pembicara | C | — | ✅ |
 
 ## 8. Infra Azure
 
 | ID | Item | Peran | Hari | Status |
 |---|---|---|---|---|
-| BL-24 | Cek kuota vCPU Container Apps di Azure for Students (worker 5 × 2 vCPU) | A | Rab 10 | ⬜ |
-| BL-25 | `infra/provision.sh`: resource group, Storage (container, antrean, tabel, lifecycle 7 hari), ACR, Container Apps env + Log Analytics | A | Rab 10 | ⬜ |
-| BL-26 | `infra/deploy.sh`: build & push image; `api` (HTTP, min 0/max 2, secret, `COOKIE_SECURE=true`); `worker` sebagai Container Apps Job + KEDA `azure-queue` (maks. 5, `WORKER_MODE=once`, timeout 90 menit) | A | Sab 13 | ⬜ |
+| BL-24 | Cek kuota vCPU Container Apps di Azure for Students: 10 vCPU di `indonesiacentral`, worker diturunkan ke maks. 4 | A | Rab 10 | ✅ |
+| BL-25 | `infra/provision.sh`: resource group, Storage (container, antrean, tabel, lifecycle 7 hari), ACR, Container Apps env + Log Analytics | A | Rab 10 | ✅ |
+| BL-26 | `infra/deploy.sh`: build & push image; `api` (HTTP, min 0/max 2, secret, `COOKIE_SECURE=true`); `worker` sebagai Container Apps Job + KEDA `azure-queue` (maks. 4, `WORKER_MODE=once`, timeout 90 menit). Build pakai Docker lokal karena ACR Tasks ditolak langganan. Live di `eastasia` | A | Sab 13 | ✅ |
 | BL-27 | Budget alert di Cost Management | A | Min 14 | ⬜ |
-| BL-41 | Jalankan `scripts/seed_demo.py --samples` terhadap storage Azure untuk akun demo saat presentasi | A | Sab 13 | ⬜ |
+| BL-41 | Jalankan `scripts/seed_demo.py --samples` terhadap storage Azure untuk akun demo saat presentasi (jalan otomatis lewat `SEED_DEMO=1`; 2 contoh selesai di Azure, RTF 0,05 cepat / 0,31 standar+pisah) | A | Sab 13 | ✅ |
 
 Catatan ukuran image worker: dengan `base small medium` ±2 GB. Kalau tarikan image di Container Apps terlalu lambat, build dengan `--build-arg WHISPER_MODELS="base small"` dan sembunyikan pilihan Akurat.
 
@@ -102,9 +102,9 @@ Catatan ukuran image worker: dengan `base small medium` ±2 GB. Kalau tarikan im
 
 | ID | Item | Peran | Hari | Status |
 |---|---|---|---|---|
-| BL-28 | Ukur RTF tiap model (kolom `rtf` di tabel `jobs`), finalkan tarif & paket di PRD/ARCHITECTURE/BUSINESS dan web | A, C | Kam 11 | ⬜ |
+| BL-28 | Ukur RTF tiap model (kolom `rtf` di tabel `jobs`), finalkan tarif & paket di PRD/ARCHITECTURE/BUSINESS dan web. Rekap: `scripts/rtf_report.py` | A, C | Kam 11 | 🟡 |
 | BL-29 | `scripts/grant_credits.py` dan `scripts/loadtest.py` | A | Sab 13 | ✅ (loadtest belum dijalankan ke Azure) |
-| BL-30 | Uji alur penuh di Azure, termasuk bayar sandbox | C | Sab 13 | ⬜ |
+| BL-30 | Uji alur penuh di Azure, termasuk bayar sandbox. Antrean → KEDA → worker → hasil sudah jalan; login + unggah lewat UI dan bayar belum | C | Sab 13 | 🟡 |
 | BL-31 | 3 rekaman uji (kuliah ID, berisik, EN) + transkrip manual → hitung WER | C | Sab 13–Min 14 | ⬜ |
 | BL-32 | Grafik elastisitas (antrean vs eksekusi worker) dari uji beban + screenshot | A, C | Min 14 | ⬜ |
 | BL-33 | Perbarui BUSINESS.md dengan biaya per menit dan RTF nyata, termasuk tarif per model | C | Min 14 | ⬜ |
