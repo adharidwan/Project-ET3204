@@ -36,6 +36,42 @@ SAMPLES = [
 ]
 
 
+def queue_file(
+    st: Storage,
+    user_id: str,
+    path: str,
+    lang: str,
+    model: str,
+    diarize: bool = False,
+    speakers: int = 0,
+    data: bytes | None = None,
+) -> str:
+    """Buat job langsung di storage dan masukkan ke antrean, tanpa lewat api (tanpa login)."""
+    if data is None:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    job_id = uuid.uuid4().hex
+    st.jobs.create_entity(
+        {
+            "PartitionKey": user_id,
+            "RowKey": job_id,
+            "filename": os.path.basename(path),
+            "size_bytes": len(data),
+            "content_type": "audio/mpeg",
+            "language": lang,
+            "model": model,
+            "diarize": diarize,
+            "speakers": speakers,
+            "status": jobs.QUEUED,
+            "created_at": now_iso(),
+            "queued_at": now_iso(),
+        }
+    )
+    st.put_upload(job_id, data)
+    st.enqueue(job_id, user_id)
+    return job_id
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--samples", action="store_true", help="masukkan rekaman contoh ke antrean")
@@ -54,28 +90,7 @@ def main() -> None:
 
     if args.samples:
         for filename, lang, model, diarize, speakers in SAMPLES:
-            path = os.path.join(SAMPLES_DIR, filename)
-            with open(path, "rb") as fh:
-                data = fh.read()
-            job_id = uuid.uuid4().hex
-            st.jobs.create_entity(
-                {
-                    "PartitionKey": user["user_id"],
-                    "RowKey": job_id,
-                    "filename": filename,
-                    "size_bytes": len(data),
-                    "content_type": "audio/mpeg",
-                    "language": lang,
-                    "model": model,
-                    "diarize": diarize,
-                    "speakers": speakers,
-                    "status": jobs.QUEUED,
-                    "created_at": now_iso(),
-                    "queued_at": now_iso(),
-                }
-            )
-            st.put_upload(job_id, data)
-            st.enqueue(job_id, user["user_id"])
+            queue_file(st, user["user_id"], os.path.join(SAMPLES_DIR, filename), lang, model, diarize, speakers)
             print(f"contoh masuk antrean: {filename} ({model}{', pisah pembicara' if diarize else ''})")
 
 
