@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { BackLink, StatusBadge } from "../components/common";
+import { ProcessViz } from "../components/ProcessViz";
 import { IsoSvg } from "../iso/IsoSvg";
 import { waitingScene } from "../iso/scenes";
 import { ApiError, deleteJob, downloadUrl, fetchTranscript, useConfig, useJob, type Transcript as TranscriptT } from "../lib/api";
@@ -172,10 +173,14 @@ function Waiting({ status }: { status: JobStatus }) {
       ? ["Transkripsi tidak selesai", "Alasannya ada di atas."]
       : status === "processing"
         ? ["Sedang ditulis", "Mesin sedang mengubah suara jadi teks. Kredit sudah dipotong sesuai durasi."]
-        : ["Menunggu giliran", "Rekamanmu sudah aman di antrean. Mesin akan menyala dan mengerjakannya."];
+        : ["Menunggu giliran", "Rekamanmu sudah aman di antrean. Mesin sedang dinyalakan, biasanya kurang dari satu menit."];
   return (
     <div className="waiting">
-      <IsoSvg scene={WAITING} />
+      {status === "failed" ? (
+        <IsoSvg scene={WAITING} />
+      ) : (
+        <ProcessViz mode={status === "processing" ? "processing" : "queued"} />
+      )}
       <h2>{title}</h2>
       <p>{text}</p>
       {status !== "failed" && <p className="hint after">Halaman ini boleh ditutup. Hasilnya akan ada di dasbor.</p>}
