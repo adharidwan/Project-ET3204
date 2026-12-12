@@ -76,7 +76,7 @@ try {
   await caption("2. Daftar: isi nama, email, kata sandi");
   await page.getByLabel("Nama").fill(USER.name);
   await page.getByLabel("Email").fill(USER.email);
-  await page.getByLabel("Kata sandi").fill(USER.password);
+  await page.getByLabel("Kata sandi", { exact: true }).fill(USER.password);
   await page.getByRole("button", { name: "Buat akun" }).click();
   await page.waitForURL("**/dasbor");
   await page.locator(".balance-chip").waitFor();
@@ -162,7 +162,7 @@ try {
   await page.goto(`${BASE}/masuk`);
   await caption("5. Kasus salah: kata sandi salah");
   await page.getByLabel("Email").fill(USER.email);
-  await page.getByLabel("Kata sandi").fill("bukan-sandi-ini");
+  await page.getByLabel("Kata sandi", { exact: true }).fill("bukan-sandi-ini");
   await page.getByRole("button", { name: "Masuk" }).click();
   const loginErr = page.getByRole("alert");
   await loginErr.waitFor();
@@ -170,7 +170,7 @@ try {
   await page.waitForTimeout(1500);
 
   await caption("Masuk lagi dengan kata sandi benar: job dan saldo tetap ada");
-  await page.getByLabel("Kata sandi").fill(USER.password);
+  await page.getByLabel("Kata sandi", { exact: true }).fill(USER.password);
   await page.getByRole("button", { name: "Masuk" }).click();
   await page.waitForURL("**/dasbor");
   await page.locator(".balance-chip").waitFor();
@@ -182,7 +182,7 @@ try {
   await caption("5. Kasus salah: daftar dengan email yang sudah dipakai");
   await page.getByLabel("Nama").fill(USER.name);
   await page.getByLabel("Email").fill(USER.email);
-  await page.getByLabel("Kata sandi").fill(USER.password);
+  await page.getByLabel("Kata sandi", { exact: true }).fill(USER.password);
   await page.getByRole("button", { name: "Buat akun" }).click();
   const dupErr = page.getByRole("alert");
   await dupErr.waitFor();

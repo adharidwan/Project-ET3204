@@ -249,6 +249,43 @@ p {
   border-color: var(--err);
 }
 
+.password {
+  position: relative;
+  display: grid;
+}
+
+.field .password input {
+  padding-right: 3rem;
+}
+
+/* Edge punya tombol mata bawaan; cukup satu */
+.password input::-ms-reveal {
+  display: none;
+}
+
+.password button {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  width: 2.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.password button:hover {
+  color: var(--ink);
+}
+
+.password button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 .hint {
   font-size: var(--t-xs);
   color: var(--ink-3);

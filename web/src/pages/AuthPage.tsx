@@ -23,13 +23,34 @@ const COPY: Record<Mode, { title: string; lede: string; submit: string; art: str
   },
 };
 
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <path d="M1.8 10S4.8 4.5 10 4.5 18.2 10 18.2 10 15.2 15.5 10 15.5 1.8 10 1.8 10Z" strokeLinejoin="round" />
+      <circle cx="10" cy="10" r="2.5" />
+      {off && <path d="m3.5 16.5 13-13" />}
+    </svg>
+  );
+}
+
 export function AuthPage({ mode }: { mode: Mode }) {
   const navigate = useNavigate();
   const scene = useMemo(authScene, []);
   const [error, setError] = useState<{ field: Field | null; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const refs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
   const copy = COPY[mode];
+
+  function togglePassword() {
+    const el = refs.current.password;
+    const [start, end] = [el?.selectionStart ?? null, el?.selectionEnd ?? null];
+    setShowPassword((v) => !v);
+    // Browser memindahkan kursor ke awal saat tipe kolom berganti; kembalikan setelah React selesai menggambar.
+    requestAnimationFrame(() => {
+      if (el && document.activeElement === el) el.setSelectionRange(start, end);
+    });
+  }
 
   function fail(field: Field | null, msg: string) {
     setError({ field, msg });
@@ -50,6 +71,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
     if (mode === "daftar" && password.length < 8) return fail("password", "Kata sandi minimal 8 karakter.");
 
     setError(null);
+    setShowPassword(false); // jangan biarkan sandi terbaca di layar atau tersimpan sebagai isian teks biasa
     setBusy(true);
     try {
       if (mode === "daftar") await register(name, email, password);
@@ -113,15 +135,30 @@ export function AuthPage({ mode }: { mode: Mode }) {
             </div>
             <div className="field">
               <label htmlFor="sandi">Kata sandi</label>
-              <input
-                id="sandi"
-                type="password"
-                autoComplete={mode === "daftar" ? "new-password" : "current-password"}
-                required
-                minLength={mode === "daftar" ? 8 : undefined}
-                aria-describedby={mode === "daftar" ? "sandi-hint" : undefined}
-                {...input("password")}
-              />
+              <div className="password">
+                <input
+                  id="sandi"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={mode === "daftar" ? "new-password" : "current-password"}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  minLength={mode === "daftar" ? 8 : undefined}
+                  aria-describedby={mode === "daftar" ? "sandi-hint" : undefined}
+                  {...input("password")}
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                  title={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                  aria-controls="sandi"
+                  onMouseDown={(e) => e.preventDefault()} // kursor tetap di kolom sandi
+                  onClick={togglePassword}
+                >
+                  <EyeIcon off={showPassword} />
+                </button>
+              </div>
               {mode === "daftar" && (
                 <span className="hint" id="sandi-hint">
                   Minimal 8 karakter.
