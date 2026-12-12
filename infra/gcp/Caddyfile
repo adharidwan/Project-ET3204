@@ -1,0 +1,33 @@
+# Sertifikat HTTPS diurus otomatis oleh Caddy (Let's Encrypt).
+{$SITE_HOST} {
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	# Browser mengunggah audio langsung ke penyimpanan memakai URL SAS.
+	# Yang diteruskan hanya PUT ke container uploads; tabel, antrean, dan hasil tidak ikut terbuka.
+	handle /{$STORAGE_ACCOUNT}/* {
+		@unggah {
+			method PUT
+			path /{$STORAGE_ACCOUNT}/uploads/*
+			query sig=*
+		}
+		handle @unggah {
+			request_body {
+				max_size 500MiB
+			}
+			reverse_proxy azurite:10000 {
+				# Azurite membaca nama akun dari path hanya bila Host bukan domain
+				header_up Host azurite:10000
+			}
+		}
+		respond 404
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy api:8000
+	}
+}

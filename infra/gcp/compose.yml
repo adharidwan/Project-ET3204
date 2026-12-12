@@ -1,0 +1,85 @@
+# TranscribeFlow di satu VM Google Cloud. Dijalankan oleh infra/gcp/deploy.sh, bukan langsung.
+# Hanya Caddy yang membuka port ke internet. Azurite, api, dan worker hanya bisa dicapai dari jaringan internal.
+name: transcribeflow
+
+x-storage: &storage
+  STORAGE_CONNECTION_STRING: "DefaultEndpointsProtocol=http;AccountName=${STORAGE_ACCOUNT:?};AccountKey=${STORAGE_KEY:?};BlobEndpoint=http://azurite:10000/${STORAGE_ACCOUNT};QueueEndpoint=http://azurite:10001/${STORAGE_ACCOUNT};TableEndpoint=http://azurite:10002/${STORAGE_ACCOUNT};"
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+services:
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.35.0
+    command: azurite --location /data --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0 --skipApiVersionCheck --loose --silent
+    environment:
+      # akun buatan sendiri; akun bawaan Azurite (devstoreaccount1) kuncinya diketahui umum
+      AZURITE_ACCOUNTS: "${STORAGE_ACCOUNT}:${STORAGE_KEY}"
+    volumes: [azurite:/data]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(10002,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+    logging: *logging
+
+  api:
+    image: transcribeflow-api
+    build: { context: ../.., dockerfile: api/Dockerfile }
+    environment:
+      <<: *storage
+      BLOB_PUBLIC_ENDPOINT: "https://${SITE_HOST:?}/${STORAGE_ACCOUNT}"
+      BLOB_CORS_ORIGINS: "https://${SITE_HOST}"
+      JWT_SECRET: ${JWT_SECRET:?}
+      COOKIE_SECURE: "true"
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_CLIENT_KEY: ${MIDTRANS_CLIENT_KEY:-}
+    depends_on:
+      azurite: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+
+  # VM 4 vCPU: dua worker, masing-masing 2 thread
+  worker:
+    image: transcribeflow-worker
+    build: { context: ../.., dockerfile: worker/Dockerfile }
+    environment:
+      <<: *storage
+      VISIBILITY_TIMEOUT: "5400"
+      CPU_THREADS: "2"
+    depends_on:
+      azurite: { condition: service_healthy }
+    restart: unless-stopped
+    stop_grace_period: 2m
+    deploy:
+      replicas: ${WORKERS:-2}
+    logging: *logging
+
+  # pengganti lifecycle policy Azure Blob: berkas asli dihapus 7 hari setelah diunggah
+  cleanup:
+    image: transcribeflow-api
+    command: python -m scripts.cleanup_uploads --days 7 --every-hours 6
+    environment:
+      <<: *storage
+    depends_on:
+      api: { condition: service_started }
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_HOST: ${SITE_HOST}
+      STORAGE_ACCOUNT: ${STORAGE_ACCOUNT}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [api]
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  azurite:
+  caddy:

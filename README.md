@@ -70,6 +70,22 @@ bash infra/destroy.sh                # hapus semuanya
 
 Storage dan ACR di `indonesiacentral`, Container Apps di `eastasia` (`indonesiacentral` sedang menolak environment baru yang mendukung Jobs). Ganti lewat `LOCATION=...` dan `ENV_LOCATION=...`. Ringkasan kecepatan proses per model: `python scripts/rtf_report.py` (pakai `STORAGE_CONNECTION_STRING` untuk data di Azure).
 
+## Deploy ke Google Cloud (satu VM)
+
+Cadangan saat langganan Azure tidak bisa dipakai. Semua container jalan di satu VM Jakarta (`e2-standard-4`) dengan HTTPS dari Caddy; Azurite menggantikan Azure Storage. Butuh `gcloud` yang sudah login dan Git Bash.
+
+```bash
+bash infra/gcp/provision.sh    # sekali: jaringan, alamat IP, VM
+bash infra/gcp/deploy.sh       # kirim kode, bangun image di VM, jalankan
+```
+
+Berbeda dari Azure, jumlah worker tetap (2) dan VM dibayar selama menyala, kira-kira Rp86 ribu per hari. Hentikan VM saat tidak dipakai; datanya tetap ada:
+
+```bash
+gcloud compute instances stop tf-vm --zone asia-southeast2-a --project transcribe-flow-et
+gcloud compute instances start tf-vm --zone asia-southeast2-a --project transcribe-flow-et
+```
+
 ## Tarif
 
 | Pilihan | Model | Kredit per menit |
